@@ -1,0 +1,36 @@
+# Secrets and local configuration
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# Runtime data, databases, and backups (keep private)
+/data/**
+!/data/.gitkeep
+/database/*.db
+/database/*.sqlite
+/database/*.sqlite3
+/database/*.sqlite-wal
+/database/*.sqlite-shm
+/database/*.db-journal
+/database/*.duckdb
+/database/backups/
+*.backup
+*.bak
+
+# Source handoff contains student names, scores, and private notes
+/Teacher_Assistant_Data_Handoff_for_Codex.docx
+
+# Office temporary lock files
+~$*
+
+# Dependencies and generated files
+node_modules/
+dist/
+build/
+.venv/
+__pycache__/
+*.py[cod]
+Thumbs.db
+Desktop.ini
