@@ -19,7 +19,7 @@ NhanXet/
 ├── .gitignore                         # Loại trừ khóa bí mật, dữ liệu và backup
 ├── teacher-assistant-prototype.html   # Prototype UI hiện tại
 ├── Dac_ta_xay_dung_web_nhan_xet_hoc_vien.docx
-├── Teacher_Assistant_Data_Handoff_for_Codex.docx
+├── Teacher_Assistant_Data_Handoff_for_Codex.docx # local-only; ignored by Git (contains student data)
 ├── spec_temp.html                     # Tài liệu đặc tả HTML được tạo trước đó
 ├── build_spec.ps1                     # Script tạo tài liệu đặc tả trước đó
 ├── src/                               # Chỗ dành cho ứng dụng sau khi duyệt thiết kế
@@ -29,7 +29,7 @@ NhanXet/
 └── data/                              # Dữ liệu chạy cục bộ; không đưa vào Git
 ```
 
-Các thư mục `src/`, `database/`, `assets/`, `docs/`, `data/` hiện chỉ là khung. Chưa có mã ứng dụng, database hay cấu hình deploy trong đó. Tài liệu cũ vẫn ở thư mục gốc theo yêu cầu không di chuyển. `Dac_ta_xay_dung_web_nhan_xet_hoc_vien.docx` và `spec_temp.html` có cùng nội dung văn bản sau khi chuẩn hóa khoảng trắng/định dạng; đây là hai định dạng của cùng đặc tả v1.0, không phải hai nguồn yêu cầu độc lập. `Teacher_Assistant_Data_Handoff_for_Codex.docx` là tài liệu dữ liệu/ghi chú nghiệp vụ riêng.
+Các thư mục `src/`, `database/`, `assets/`, `docs/`, `data/` hiện chỉ là khung. Chưa có mã ứng dụng, database hay cấu hình deploy trong đó. Tài liệu cũ vẫn ở thư mục gốc theo yêu cầu không di chuyển. `Dac_ta_xay_dung_web_nhan_xet_hoc_vien.docx` và `spec_temp.html` có cùng nội dung văn bản sau khi chuẩn hóa khoảng trắng/định dạng; đây là hai định dạng của cùng đặc tả v1.0, không phải hai nguồn yêu cầu độc lập. `Teacher_Assistant_Data_Handoff_for_Codex.docx` là tài liệu dữ liệu/ghi chú nghiệp vụ riêng, chỉ nằm trên máy này và bị `.gitignore` loại khỏi repository vì chứa dữ liệu học viên.
 
 ## 3. Công nghệ hiện có
 
@@ -128,7 +128,7 @@ Prototype chưa phải ứng dụng dùng thật. Còn cần thiết kế, duy�
 
 ## 9. Việc tiếp theo cho tài khoản GPT/Codex mới
 
-1. Đọc `AGENTS.md`, `README.md`, file này và `Teacher_Assistant_Data_Handoff_for_Codex.docx`. Đặc tả v1.0 nằm ở `Dac_ta_xay_dung_web_nhan_xet_hoc_vien.docx`; `spec_temp.html` là bản HTML có cùng văn bản. Không xem hai định dạng của đặc tả là hai nguồn độc lập.
+1. Đọc `AGENTS.md`, `README.md` và file này. Đặc tả v1.0 nằm ở `Dac_ta_xay_dung_web_nhan_xet_hoc_vien.docx`; `spec_temp.html` là bản HTML có cùng văn bản. Tài liệu dữ liệu học viên `Teacher_Assistant_Data_Handoff_for_Codex.docx` không có trong GitHub clone; người dùng đã chốt bắt đầu với danh sách lớp trống, không import dữ liệu GPT cũ. Chỉ yêu cầu người dùng cung cấp riêng tài liệu đó nếu họ đổi quyết định.
 2. Tiếp tục giữ `teacher-assistant-prototype.html` làm prototype tham khảo; không nhầm nó với ứng dụng thật.
 3. Trả lời các điểm cần chốt ở mục 8, nhất là hosting/DB và loại tài khoản.
 4. Soạn thiết kế production: kiến trúc, schema, bảo mật API key, flow nhận xét, wireframe, import/export/backup, triển khai và kiểm thử.
@@ -142,3 +142,5 @@ Prototype chưa phải ứng dụng dùng thật. Còn cần thiết kế, duy�
 - Giữ bản sao backup ở nơi an toàn; không đưa dữ liệu học viên thật, API key, mật khẩu hay token vào tài liệu bàn giao.
 - Nếu cần dùng nhiều GPT account, có thể gửi file handoff và các tài liệu dự án cho tài khoản mới. Không cần gửi cả lịch sử chat nếu handoff được cập nhật đầy đủ.
 - Quota ChatGPT không phải quota Gemini API. Mức phí/quota của Gemini cần kiểm tra trong Google AI Studio/Google Cloud lúc cấu hình; không suy ra miễn phí vĩnh viễn từ ảnh giới hạn tại một thời điểm.
+- Git remote đã tạo: `https://github.com/datvipprono1/Teaching-Assitant.git`, nhánh `main`, snapshot đầu `2dd2431` đã được xác nhận trùng remote. File dữ liệu học viên không nằm trong commit.
+- Lần kiểm tra GitHub sau khi push hiển thị repository là Public. Người dùng cần quyết định/đổi visibility nếu muốn private trước khi tiếp tục đẩy cập nhật mới. Không chứa dữ liệu học viên trong commit hiện tại.

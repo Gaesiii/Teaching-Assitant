@@ -13,7 +13,8 @@ Prototype dùng dữ liệu giả lập. Các thao tác không lưu bền vững
 - `HANDOFF.md`: trạng thái, quyết định, giới hạn và việc cần làm tiếp.
 - `AGENTS.md`: nguyên tắc dành cho Codex/AI khi làm dự án.
 - `teacher-assistant-prototype.html`: bản UI minh họa hiện tại.
-- `Dac_ta_xay_dung_web_nhan_xet_hoc_vien.docx`, `Teacher_Assistant_Data_Handoff_for_Codex.docx`, `spec_temp.html`: tài liệu được tạo/cung cấp trước đó; cần đối chiếu với yêu cầu mới nhất trước khi dùng làm căn cứ triển khai.
+- `Dac_ta_xay_dung_web_nhan_xet_hoc_vien.docx` và `spec_temp.html`: hai định dạng của cùng đặc tả v1.0.
+- `Teacher_Assistant_Data_Handoff_for_Codex.docx`: file dữ liệu riêng tư, chỉ có trên máy này và bị Git ignore; không nằm trong bản clone GitHub. Phạm vi hiện tại là bắt đầu với danh sách lớp trống, không import dữ liệu cũ.
 - `src/`, `database/`, `assets/`, `docs/`, `data/`: thư mục khung cho các giai đoạn sau, hiện chưa chứa ứng dụng chạy thật.
 
 ## Trạng thái và kế hoạch
@@ -23,3 +24,7 @@ Chưa chốt stack frontend/backend, database, hosting, xác thực hoặc quy t
 ## Bảo mật
 
 Không commit `.env`, API key, database thật, backup có dữ liệu cá nhân hoặc thông tin đăng nhập. Nếu triển khai Gemini, mọi yêu cầu phải đi qua backend/secret store; không đặt key trong trình duyệt.
+
+## Git repository
+
+Remote hiện tại: https://github.com/datvipprono1/Teaching-Assitant.git (`main`). File dữ liệu học viên không được commit. Kiểm tra quyền riêng tư của repository trước khi chia sẻ link hoặc đẩy thêm thông tin dự án.
