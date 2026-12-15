@@ -35,3 +35,6 @@ __pycache__/
 *.py[cod]
 Thumbs.db
 Desktop.ini
+
+# External extension kept locally as reference; curriculum has been imported
+/Mindx-auto-grader-extension-main/

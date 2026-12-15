@@ -277,4 +277,4 @@ NhanXet/
 
 - Theo yêu cầu người dùng, tạo bản SQLite snapshot `data/backups/teacher-assistant-handoff-20261215T093502Z.sqlite`; xác minh file đọc được, có 293 course templates và `foreign_key_check` sạch. Backup này và data directory bị ignore, chỉ giữ trên máy.
 - Tạo `NEXT_SESSION_PROMPT.md` với trạng thái, đường dẫn backup, quy tắc bảo mật/nghiệp vụ và các bước tiếp theo; tài khoản kế tiếp cần đọc prompt cùng `AGENTS.md`, `HANDOFF.md`, `README.md`.
-- Người dùng yêu cầu đẩy mã/tài liệu lên Git. Repository origin là public. Lần đọc remote bị từ chối vì thiếu GitHub credentials (`Invalid username or token`); `gh` CLI không có. Không đưa database/backup/API key/file DPAPI/tài liệu riêng lên Git. Push cần đăng nhập GitHub qua Git Credential Manager/VS Code.
+- Người dùng yêu cầu đẩy mã/tài liệu lên Git. Commit `53026ab` đã được push thành công lên `origin/main`. Repository origin là public. Không đưa database/backup/API key/file DPAPI/tài liệu riêng lên Git.

@@ -16,7 +16,7 @@ Bạn tiếp nhận dự án Teacher Assistant trong thư mục `D:\Work\midx\Nh
 - Bản sao SQLite mới nhất ở `data/backups/teacher-assistant-handoff-20261215T093502Z.sqlite` (293 templates; foreign-key check sạch). Bản này và toàn bộ `data/` phải ở local, không đưa lên Git.
 - Bản trước khi nhập giáo trình: `data/backups/teacher-assistant-before-curriculum-import-2026-12-15T09-23-27-200Z.sqlite`.
 - GitHub remote `origin` là repository public. Người dùng yêu cầu đẩy mã và tài liệu cần thiết lên Git. Chỉ commit mã nguồn và tài liệu đã rà soát; tuyệt đối không đẩy SQLite/backup, API key, file DPAPI, dữ liệu cá nhân hoặc tài liệu handoff có thông tin học viên.
-- Lần thử truy cập remote gần nhất thất bại vì GitHub báo `Invalid username or token`; `gh` CLI chưa được cài. Các thay đổi đã chuẩn bị/commit local cần được push sau khi Git Credential Manager hoặc VS Code đăng nhập GitHub.
+- Mã nguồn và handoff đã được commit và push thành công lên `origin/main` tại commit `53026ab` (handoff này có thể được cập nhật thêm ở commit kế tiếp). Repository public; không đưa SQLite/backup/API key/file DPAPI/tài liệu riêng lên Git.
 - Thư mục `Mindx-auto-grader-extension-main/` là mã extension tham khảo do người dùng cung cấp, hiện chưa được commit. Chỉ đưa lên Git nếu đã rà soát quyền/secret và thấy thực sự cần; nội dung giáo trình đã được copy vào SQLite.
 
 ## Quy tắc nghiệp vụ quan trọng
