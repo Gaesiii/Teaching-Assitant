@@ -3,6 +3,20 @@
 Cập nhật: 2026-12-15
 Ngôn ngữ trao đổi và giao diện: tiếng Việt.
 
+## Trạng thái hiện tại — nguồn sự thật khi tiếp nhận
+
+- Người dùng **chưa audit** 293 nội dung giáo trình vừa nhập và chưa xác nhận chúng đúng/đủ. Assistant chỉ kiểm tra cấu trúc SQLite; không gọi kết quả đó là kiểm chứng giáo trình. Đây là việc đang chờ người dùng làm trên giao diện sau `Ctrl+F5`.
+- Đã nhập 293 template từ bốn collection API của extension; 20/21 tổ hợp môn/cấp có 14 buổi theo dữ liệu trả về, thiếu Robotics SEMI Intensive buổi 14. Các bản trùng PRE Basic buổi 1–5 được chọn theo nội dung HTML dài hơn. Nội dung chuyển HTML→text, chưa được đối chiếu nghiệp vụ.
+- SQLite đã được backup cục bộ tại `data/backups/teacher-assistant-handoff-20261215T093502Z.sqlite`; file có thể mở, chứa 293 template và kiểm tra khóa ngoại không báo lỗi. Không đưa database/backup lên Git.
+- Đã push mã nguồn và tài liệu bàn giao đã rà soát, không chứa dữ liệu riêng, lên `origin/main`; kiểm tra `git log -1` để xem commit mới nhất. Repo là public. API key, DPAPI, database, backup và dữ liệu học viên không lên Git. Thư mục extension tham khảo ở máy local và bị `.gitignore` loại trừ.
+- Lớp GB1 có 6 học viên giả lập, dropdown 14 buổi; khi mở lớp backend tạo các buổi còn thiếu. Nhận xét cũ xem theo từng học viên/buổi; batch bỏ qua nhận xét đã có và chỉ bật cho buổi thường. Checkpoint/Demo chưa làm.
+- Với batch nhận xét, code hiện ưu tiên đặc điểm tick ở buổi hiện tại; nếu trống thì tự dùng đặc điểm hồ sơ; nếu profile trống thì tìm snapshot đặc điểm trong nhận xét đã lưu gần nhất. Đây là carry-forward người dùng đã yêu cầu, không cần hỏi lại. Nhận xét trước chỉ tham chiếu, không được dùng để tự khẳng định hành vi/tiến bộ hiện tại.
+- Nội dung giáo trình buổi 1/2 từng không hiện do frontend không gán dữ liệu trả về; đã sửa phần gán UI, nhưng chưa xác nhận trực quan sau sửa. SQLite templates cũ được giữ lịch sử version khi nhập API.
+- Gemini chưa được kiểm chứng end-to-end sau thay đổi gần nhất; UI runtime chưa được xác nhận. Không tuyên bố đã kiểm thử ứng dụng.
+- Các mục còn lại: đợi user audit giáo trình; sau đó làm theo sai lệch họ chỉ ra. Checkpoint/Demo, đăng nhập/phân quyền, CRUD lớp/học viên, backup/restore và kiểm tra Internet vẫn chưa hoàn tất. Không tiếp tục feature khác trước khi user hoàn thành audit nếu chưa có chỉ dẫn mới.
+
+Các ghi chú theo phiên bên dưới là lịch sử và có thể mô tả trạng thái cũ; khi mâu thuẫn, ưu tiên mục “Trạng thái hiện tại — nguồn sự thật khi tiếp nhận” và prompt `NEXT_SESSION_PROMPT.md`.
+
 ## 1. Mục tiêu
 
 Teacher Assistant là ứng dụng hỗ trợ giảng viên quản lý lớp, học viên, tiến trình học, điểm đánh giá và viết nhận xét bằng AI. Mục tiêu trước mắt là một bản dùng thử cho một giảng viên; về sau có thể mở rộng thành dịch vụ nhiều giảng viên, mỗi người có tài khoản và dữ liệu riêng.
