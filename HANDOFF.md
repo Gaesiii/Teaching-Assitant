@@ -269,9 +269,10 @@ NhanXet/
 - Chuyển nội dung HTML sang văn bản, giữ tiêu đề mục, danh sách và bài tập; nhập các bản ghi hợp lệ vào `course_templates`. Mapping theo mã khóa trong extension: Scratch SB/SA/SI, GameMaker GB/GA/GI, Python PTB/PTA/PTI, Web JSB/JSA/JSI, PRE, ARM và SEMI mỗi nhóm B/A/I.
 - Đã ghi 293 template duy nhất: tạo 291, cập nhật 2 template GameMaker B buổi 1/2; mỗi thay đổi có version trong `course_template_versions` và audit event `curriculum.imported`. Bản cũ của GameMaker B buổi 1/2 được giữ làm version trước.
 - Đã tạo SQLite backup trước khi ghi tại `data/backups/teacher-assistant-before-curriculum-import-2026-12-15T09-23-27-200Z.sqlite`.
-- Audit DB sau import: 20 trong 21 tổ hợp chương trình/cấp có đủ 14 buổi; Robotics SEMI Intensive có buổi 1–13, API nguồn không có buổi 14. Không có nội dung rỗng trong các template đã nhập; `PRAGMA foreign_key_check` trả về 0 lỗi.
+- Kiểm tra cấu trúc DB sau import (do assistant thực hiện, không phải audit nội dung): theo kết quả lấy API, 20/21 tổ hợp chương trình/cấp có đủ 14 buổi; Robotics SEMI Intensive có buổi 1–13, API không trả record buổi 14. 293 template không rỗng, không còn HTML thô, `PRAGMA foreign_key_check` trả về 0 lỗi. Các kiểm tra này không xác nhận tính đúng/đủ về nghiệp vụ của từng nội dung.
 - Sau lần nhập đầu, đã sửa mã hóa dấu tiếng Việt trong 293 tiêu đề và cập nhật tiêu đề ở phiên bản hiện hành. Nội dung lesson không bị ảnh hưởng. Kiểm tra lại không còn dấu `?` trong tiêu đề.
 - Cần người dùng tải lại trang (Ctrl+F5) để xem giáo trình. Chưa xác nhận trực quan UI; không gọi Gemini. Nội dung được sao chép vào SQLite nên việc extension/API ngừng hoạt động không ảnh hưởng việc đọc giáo trình đã nhập.
+- Người dùng chưa audit dữ liệu giáo trình sau import và chưa xác nhận nội dung từng buổi là đúng/đủ. Đây vẫn là bước chờ; không trình bày kết quả truy vấn/cấu trúc SQLite như xác nhận nội dung học thuật. Người dùng muốn xem toàn bộ trên UI rồi mới làm tiếp.
 
 ### Bàn giao tài khoản tiếp theo
 

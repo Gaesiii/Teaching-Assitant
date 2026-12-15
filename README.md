@@ -79,4 +79,4 @@ Opening a class creates any missing session records up to 14, based on the curri
 
 ### Giáo trình nhập từ extension
 
-Đã nhập 293/294 nội dung có thể nhận diện từ API giáo trình của MindX Auto Grader: Scratch, GameMaker, Python, Web và Robotics PRE/ARM/SEMI theo các cấp có dữ liệu. Nội dung được chuyển từ HTML sang văn bản, giữ các mục và bài tập; lịch sử template cũ được giữ trong `course_template_versions`. API nguồn hiện thiếu Robotics SEMI Intensive buổi 14. Bản sao lưu trước khi nhập nằm trong `data/backups/`.
+Đã nhập 293 template lấy được từ API giáo trình của MindX Auto Grader: Scratch, GameMaker, Python, Web và Robotics PRE/ARM/SEMI. Đây mới là lần sao chép kỹ thuật; người dùng **chưa audit** xem nội dung từng buổi có chính xác và đầy đủ hay không. Kiểm tra cấu trúc cho thấy API không trả bản ghi Robotics SEMI Intensive buổi 14. Nội dung được chuyển từ HTML sang văn bản và lịch sử template cũ được giữ trong `course_template_versions`. Bản sao lưu trước khi nhập nằm trong `data/backups/`.

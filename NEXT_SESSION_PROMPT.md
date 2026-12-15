@@ -7,9 +7,9 @@ Bạn tiếp nhận dự án Teacher Assistant trong thư mục `D:\Work\midx\Nh
 - Web local-first dùng Node.js/Express và SQLite trên Windows; dữ liệu lớp/học viên/nhận xét là dữ liệu giả lập. Chưa dùng dữ liệu học viên thật.
 - UI tổng thể đã được người dùng chấp thuận. SQLite, màn hình lớp/giáo trình/quan sát/nhận xét, batch Gemini, điểm Checkpoint và lưu đặc điểm học viên đã nối một phần.
 - GB1 có 6 học viên giả lập và 14 buổi. Màn hình lớp có dropdown từng buổi; batch nhận xét bỏ qua học viên đã có nhận xét trong buổi đó. Batch chỉ bật cho buổi thường; Checkpoint/Demo để giai đoạn sau.
-- Đã nhập 293 template giáo trình có thể lấy từ bốn API của extension MindX Auto Grader vào SQLite. 20/21 tổ hợp môn/cấp có đủ 14 buổi. API thiếu Robotics SEMI Intensive buổi 14; không tự tạo nội dung.
-- Nội dung được chuyển HTML sang text; các bản ghi cũ của GameMaker B buổi 1/2 có version lịch sử. Audit DB sau import: không có template rỗng, HTML thô hoặc lỗi khóa ngoại.
-- Giáo trình nên xem lại trên UI sau khi tải trang bằng `Ctrl+F5`. Người dùng muốn tự audit toàn bộ nội dung rồi mới làm tiếp.
+- Đã nhập 293 template giáo trình lấy được từ bốn API của extension MindX Auto Grader vào SQLite. Theo kết quả tải API, 20/21 tổ hợp môn/cấp có đủ 14 buổi; không có bản ghi nguồn cho Robotics SEMI Intensive buổi 14 nên không tự tạo.
+- Nội dung được chuyển HTML sang text; các bản ghi cũ GameMaker B buổi 1/2 có version lịch sử. Mình chỉ kiểm tra cấu trúc DB (số bản ghi, nội dung rỗng/HTML còn sót, khóa ngoại); **người dùng chưa audit tính đúng và đủ của nội dung**. Không được diễn đạt rằng nội dung giáo trình đã được người dùng kiểm chứng.
+- Người dùng sẽ tải lại UI bằng `Ctrl+F5` và audit các môn/buổi đã nhập trước khi quyết định làm tiếp. Chưa xác nhận trực quan UI hay đối chiếu nội dung từng buổi với chương trình chính thức.
 
 ## Bản sao lưu và Git
 
@@ -30,7 +30,7 @@ Bạn tiếp nhận dự án Teacher Assistant trong thư mục `D:\Work\midx\Nh
 
 ## Việc tiếp theo
 
-1. Chờ người dùng rà soát các template đã nhập trên UI; nếu có sai nội dung, sửa theo yêu cầu và giữ lịch sử phiên bản.
+1. Chờ người dùng audit các template đã nhập trên UI; hiện chưa có xác nhận nội dung nào là chính xác/đầy đủ. Nếu họ chỉ ra sai sót, sửa theo yêu cầu và giữ lịch sử phiên bản.
 2. Hoàn tất xác thực GitHub/push commit local nếu credential đã được cấu hình; không hỏi hoặc nhận API key/mật khẩu qua chat.
 3. Tiếp tục các hạng mục sản phẩm sau khi người dùng báo audit xong. Checkpoint/Demo, đăng nhập/phân quyền, backup/restore và CRUD vẫn là các phần chưa hoàn thiện.
 
