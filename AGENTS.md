@@ -19,6 +19,7 @@
 - Không ghi API key, mật khẩu, token, dữ liệu cá nhân học viên thật hoặc ghi chú nhạy cảm vào Git, prototype, log, screenshot hay tài liệu handoff.
 - API key Gemini chỉ được dùng ở backend/secret store; không gửi key cho AI để “kiểm tra”. Hướng dẫn người dùng tự cấu hình qua nơi an toàn.
 - Dùng dữ liệu giả lập cho prototype và ảnh minh họa.
+- Ngoại lệ hiện trạng: người dùng đã yêu cầu nhập dữ liệu các lớp thật vào SQLite trên máy local để thử nghiệm. `Class/`, `data/` và archive phục hồi chứa thông tin học viên thật; giữ chúng riêng trên máy, không commit/push, không đưa lên log, prompt, ảnh hoặc dịch vụ khác. Ngoại lệ này không cho phép deploy/mở LAN hoặc nhập thêm dữ liệu ngoài yêu cầu cụ thể.
 - Không tự ghép học viên chỉ vì trùng tên. Giữ lịch sử ghi danh, lớp, điểm và quan sát; không ghi đè lịch sử khi chuyển lớp.
 - Ghi chú “học viên cần lưu ý” là dữ liệu nội bộ; không tự chẩn đoán, gắn nhãn hoặc đưa nguyên văn vào nhận xét phụ huynh.
 

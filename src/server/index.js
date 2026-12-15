@@ -10,15 +10,32 @@ const port = Number(process.env.PORT || 4173);
 const localShutdownToken = process.env.TA_SHUTDOWN_TOKEN || '';
 const root = path.resolve(__dirname, '..', '..');
 const validLevels = new Set(['B', 'A', 'I']);
+const nextLevel = { B: 'A', A: 'I', I: null };
+const classCodePrefixes = { python: 'PT', scratch: 'S', gamemaker: 'G', web: 'JS', 'lập trình web': 'JS', pre: 'Pre', arm: 'ARM', semi: 'SEMI' };
 const allowedFeedbackTraits = new Set([
-  'Ngoan, lễ phép', 'Tiếp thu tốt', 'Tập trung', 'Chủ động hỏi bài', 'Hợp tác tốt', 'Sáng tạo', 'Hoàn thành bài tập',
-  'Mất tập trung', 'Nói chuyện riêng', 'Làm việc riêng', 'Chưa làm bài tập', 'Cần hỗ trợ thêm',
+  'Ngoan, lễ phép', 'Tập trung', 'Lắng nghe hướng dẫn', 'Kiên trì khi gặp khó khăn',
+  'Tiếp thu tốt', 'Chủ động hỏi bài', 'Chủ động bắt đầu nhiệm vụ', 'Tự giải quyết vấn đề', 'Vận dụng kiến thức tốt',
+  'Hợp tác tốt', 'Chia sẻ và hỗ trợ bạn', 'Diễn đạt ý tưởng rõ ràng', 'Tự tin trình bày',
+  'Sáng tạo', 'Hoàn thành bài tập', 'Hoàn thành nhiệm vụ đúng thời gian', 'Cẩn thận kiểm tra sản phẩm', 'Thao tác máy tính thành thạo',
+  'Mất tập trung', 'Nói chuyện riêng', 'Làm việc riêng', 'Chưa lắng nghe hướng dẫn',
+  'Chưa chủ động bắt đầu nhiệm vụ', 'Cần nhắc để tiếp tục làm việc', 'Dễ bỏ cuộc khi gặp khó khăn', 'Phụ thuộc nhiều vào hướng dẫn',
+  'Ngại hỏi khi chưa hiểu', 'Cần củng cố kiến thức đã học', 'Cần luyện vận dụng kiến thức',
+  'Cần cải thiện hợp tác với bạn', 'Cần lắng nghe ý kiến của bạn', 'Ngại trình bày ý tưởng',
+  'Chưa làm bài tập', 'Chưa hoàn thành nhiệm vụ', 'Cần thêm thời gian hoàn thành', 'Cần kiểm tra sản phẩm cẩn thận hơn',
+  'Cần hỗ trợ thao tác máy tính', 'Cần hỗ trợ thêm',
 ]);
 
 function readSelectedTraits(value) {
   if (value === undefined) return [];
   if (!Array.isArray(value) || value.length > allowedFeedbackTraits.size || value.some(item => typeof item !== 'string' || !allowedFeedbackTraits.has(item))) return null;
   return [...new Set(value)];
+}
+
+function promotedClassCode(code, programName, currentLevel, targetLevel) {
+  const prefix = classCodePrefixes[String(programName || '').toLowerCase()];
+  if (!prefix || !nextLevel[currentLevel] || targetLevel !== nextLevel[currentLevel]) return null;
+  const match = String(code).match(new RegExp(`^${prefix}${currentLevel}(.+)$`, 'i'));
+  return match ? `${prefix}${targetLevel}${match[1]}` : null;
 }
 
 function geminiFailureMessage(error) {
@@ -103,6 +120,95 @@ app.get('/api/classes', (_req, res) => {
   res.json({ classes });
 });
 
+app.post('/api/classes/:classId/students', (req, res) => {
+  const classInfo = db.prepare("SELECT id,code FROM classes WHERE id=? AND status='active'").get(req.params.classId);
+  if (!classInfo) return res.status(404).json({ error: 'active_class_not_found', message: 'Không tìm thấy lớp đang hoạt động.' });
+  const fullName = typeof req.body?.fullName === 'string' ? req.body.fullName.trim().replace(/\s+/g, ' ') : '';
+  const preferredName = typeof req.body?.preferredName === 'string' ? req.body.preferredName.trim().replace(/\s+/g, ' ') : '';
+  if (!fullName || fullName.length > 120 || preferredName.length > 80) {
+    return res.status(400).json({ error: 'invalid_student', message: 'Nhập họ tên tối đa 120 ký tự; tên gọi không quá 80 ký tự.' });
+  }
+  const studentId = crypto.randomUUID();
+  const enrollmentId = crypto.randomUUID();
+  const addStudent = db.transaction(() => {
+    db.prepare('INSERT INTO students(id,full_name,preferred_name,status) VALUES(?,?,?,\'active\')')
+      .run(studentId, fullName, preferredName);
+    db.prepare(`INSERT INTO enrollments(id,student_id,class_id,started_on,status,change_reason)
+      VALUES(?,?,?,date('now','localtime'),'active','Thêm vào lớp')`).run(enrollmentId, studentId, classInfo.id);
+    const audit = db.prepare('INSERT INTO audit_events(id,event_type,entity_type,entity_id,details_json) VALUES(?,?,?,?,?)');
+    audit.run(crypto.randomUUID(), 'student.created', 'student', studentId, JSON.stringify({ classId: classInfo.id }));
+    audit.run(crypto.randomUUID(), 'enrollment.created', 'enrollment', enrollmentId, JSON.stringify({ classId: classInfo.id, studentId }));
+  });
+  addStudent();
+  res.status(201).json({ ok: true, student: { id: studentId, fullName, preferredName, classId: classInfo.id, classCode: classInfo.code } });
+});
+
+app.post('/api/classes/:classId/archive', (req, res) => {
+  const classInfo = db.prepare("SELECT id FROM classes WHERE id=? AND status='active'").get(req.params.classId);
+  if (!classInfo) return res.status(404).json({ error: 'active_class_not_found' });
+  const archiveClass = db.transaction(() => {
+    db.prepare("UPDATE classes SET status='archived', archived_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=? AND status='active'").run(classInfo.id);
+    db.prepare("INSERT INTO audit_events(id,event_type,entity_type,entity_id) VALUES(?, 'class.archived', 'class', ?)").run(crypto.randomUUID(), classInfo.id);
+  });
+  archiveClass();
+  res.json({ ok: true, archived: true });
+});
+
+app.post('/api/classes/:classId/promote', (req, res) => {
+  const classInfo = db.prepare(`SELECT c.id,c.code,c.program_id AS programId,c.level_code AS levelCode,
+      c.schedule_text AS schedule,p.name AS programName
+    FROM classes c JOIN programs p ON p.id=c.program_id
+    WHERE c.id=? AND c.status='active'`).get(req.params.classId);
+  if (!classInfo) return res.status(404).json({ error: 'active_class_not_found' });
+  if (req.body?.demoCompleted !== true) return res.status(400).json({ error: 'demo_confirmation_required', message: 'Xác nhận hoàn tất Demo buổi 14 trước khi lên lớp.' });
+  const demoSession = db.prepare('SELECT attendance_status AS status FROM class_sessions WHERE class_id=? AND session_number=14').get(classInfo.id);
+  if (!demoSession || demoSession.status === 'cancelled') return res.status(409).json({ error: 'demo_session_unavailable', message: 'Không tìm thấy buổi Demo hợp lệ của lớp.' });
+  const targetLevel = nextLevel[classInfo.levelCode];
+  if (!targetLevel) return res.status(409).json({ error: 'no_next_level', message: 'Lớp đã ở cấp cao nhất, không còn cấp tiếp theo.' });
+  const newCode = promotedClassCode(classInfo.code, classInfo.programName, classInfo.levelCode, targetLevel);
+  if (!newCode) return res.status(409).json({ error: 'class_code_not_supported', message: 'Không thể tự tạo mã lớp tiếp theo từ mã hiện tại.' });
+  if (db.prepare('SELECT 1 FROM classes WHERE code=?').get(newCode)) return res.status(409).json({ error: 'successor_class_exists', message: `Lớp ${newCode} đã tồn tại.` });
+  const activeEnrollments = db.prepare(`SELECT e.id AS enrollmentId,e.student_id AS studentId,s.full_name AS fullName
+    FROM enrollments e JOIN students s ON s.id=e.student_id WHERE e.class_id=? AND e.status='active'`).all(classInfo.id);
+  const requested = req.body?.studentIds;
+  if (!Array.isArray(requested) || requested.length < 1 || requested.length > activeEnrollments.length ||
+      requested.some(id => typeof id !== 'string') || new Set(requested).size !== requested.length) {
+    return res.status(400).json({ error: 'invalid_promotion_roster', message: 'Chọn ít nhất một học viên đang theo học để tiếp tục.' });
+  }
+  const activeIds = new Set(activeEnrollments.map(row => row.studentId));
+  if (requested.some(id => !activeIds.has(id))) return res.status(400).json({ error: 'invalid_promotion_roster', message: 'Danh sách có học viên không còn ghi danh trong lớp này.' });
+  const newClassId = crypto.randomUUID();
+  const promoteClass = db.transaction(() => {
+    db.prepare("UPDATE class_sessions SET attendance_status='completed' WHERE class_id=? AND session_number=14 AND attendance_status='scheduled'").run(classInfo.id);
+    db.prepare(`INSERT INTO classes(id,code,program_id,level_code,schedule_text,status)
+      VALUES(?,?,?,?,?,'active')`).run(newClassId, newCode, classInfo.programId, targetLevel, classInfo.schedule);
+    const updateEnrollment = db.prepare(`UPDATE enrollments SET status=?,ended_on=date('now','localtime'),change_reason=?
+      WHERE id=? AND status='active'`);
+    const insertEnrollment = db.prepare(`INSERT INTO enrollments(id,student_id,class_id,started_on,status,change_reason)
+      VALUES(?,?,?,date('now','localtime'),'active',?)`);
+    const continuing = new Set(requested);
+    for (const enrollment of activeEnrollments) {
+      if (continuing.has(enrollment.studentId)) {
+        updateEnrollment.run('transferred', `Lên cấp ${targetLevel} sang lớp ${newCode}`, enrollment.enrollmentId);
+        insertEnrollment.run(crypto.randomUUID(), enrollment.studentId, newClassId, `Tiếp tục học cấp ${targetLevel}`);
+      } else {
+        updateEnrollment.run('completed', `Hoàn thành lớp ${classInfo.code}; không tiếp tục lên lớp này`, enrollment.enrollmentId);
+      }
+    }
+    db.prepare("UPDATE classes SET status='archived',archived_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?").run(classInfo.id);
+    const audit = db.prepare('INSERT INTO audit_events(id,event_type,entity_type,entity_id,details_json) VALUES(?,?,?,?,?)');
+    audit.run(crypto.randomUUID(), 'class.promoted', 'class', classInfo.id, JSON.stringify({ successorClassId: newClassId, successorCode: newCode, continuedStudentCount: requested.length }));
+    audit.run(crypto.randomUUID(), 'class.created_from_promotion', 'class', newClassId, JSON.stringify({ sourceClassId: classInfo.id, sourceCode: classInfo.code }));
+  });
+  try {
+    promoteClass();
+  } catch (error) {
+    if (String(error?.code || '').startsWith('SQLITE_CONSTRAINT')) return res.status(409).json({ error: 'promotion_conflict', message: 'Không thể lên lớp do mã lớp hoặc ghi danh bị trùng. Dữ liệu cũ vẫn được giữ.' });
+    throw error;
+  }
+  res.status(201).json({ ok: true, class: { id: newClassId, code: newCode, levelCode: targetLevel }, continuedStudentCount: requested.length });
+});
+
 app.get('/api/classes/:classId', (req, res) => {
   const classInfo = db.prepare(`
     SELECT c.id, c.code, c.program_id AS programId, p.block_code AS block,
@@ -140,8 +246,25 @@ app.get('/api/classes/:classId', (req, res) => {
   const rosterWithTraits = roster.map(student => {
     let profileTraits = [];
     try { profileTraits = JSON.parse(student.profileTraitsJson); } catch {}
+    let lastSessionTraits = [];
+    if (currentSession) {
+      const priorFeedback = db.prepare(`
+        SELECT fr.id AS recordId, fr.current_version AS currentVersion
+        FROM feedback_records fr
+        JOIN class_sessions cs ON cs.id = fr.class_session_id
+        WHERE fr.student_id = ? AND cs.class_id = ? AND cs.session_number < ? AND fr.status = 'approved'
+        ORDER BY cs.session_number DESC, fr.approved_at DESC
+      `).all(student.id, classInfo.id, currentSession.sessionNumber);
+      for (const prior of priorFeedback) {
+        const snapshot = feedbackSourceSnapshot(prior.recordId, prior.currentVersion, 'selectedTraits');
+        if (Array.isArray(snapshot.selectedTraits)) {
+          lastSessionTraits = readSelectedTraits(snapshot.selectedTraits) || [];
+          break;
+        }
+      }
+    }
     const { profileTraitsJson, ...row } = student;
-    return { ...row, profileTraits };
+    return { ...row, profileTraits, lastSessionTraits };
   });
   res.json({ class: classInfo, roster: rosterWithTraits, currentSession });
 });
@@ -230,7 +353,81 @@ function curriculumBrief(content) {
   return { lines, topics, homework };
 }
 
-function feedbackContext(sessionId, studentId, selectedTraits = []) {
+function classFeedbackContext(sessionId) {
+  const session = db.prepare(`SELECT cs.id AS sessionId,cs.class_id AS classId,cs.session_number AS sessionNumber,
+      p.name AS programName,
+      CASE WHEN cs.attendance_status='scheduled' AND ct.id IS NOT NULL THEN ct.title ELSE cs.title_snapshot END AS title,
+      CASE WHEN cs.attendance_status='scheduled' AND ct.id IS NOT NULL THEN ct.content ELSE cs.content_snapshot END AS content
+    FROM class_sessions cs
+    JOIN classes c ON c.id=cs.class_id
+    JOIN programs p ON p.id=c.program_id
+    LEFT JOIN course_templates ct ON ct.program_id=c.program_id AND ct.level_code=c.level_code AND ct.session_number=cs.session_number
+    WHERE cs.id=? AND cs.attendance_status<>'cancelled'`).get(sessionId);
+  if (!session) return null;
+  const brief = curriculumBrief(session.content);
+  return {
+    sessionId: session.sessionId,
+    classId: session.classId,
+    sessionNumber: session.sessionNumber,
+    lesson: { title: session.title || '', topics: brief.topics, curriculumContent: brief.topics.join('\n') },
+  };
+}
+
+function readClassFeedback(sessionId) {
+  return db.prepare(`SELECT r.id AS recordId,r.status,v.version,v.content,v.model_name AS modelName
+    FROM class_feedback_records r JOIN class_feedback_versions v
+      ON v.class_feedback_record_id=r.id AND v.version=r.current_version
+    WHERE r.class_session_id=?`).get(sessionId) || null;
+}
+
+app.get('/api/sessions/:sessionId/class-feedback', (req, res) => {
+  const context = classFeedbackContext(req.params.sessionId);
+  if (!context) return res.status(404).json({ error: 'session_not_found' });
+  const feedback = readClassFeedback(context.sessionId);
+  if (!feedback) return res.status(404).json({ error: 'class_feedback_not_found' });
+  res.json({ ok: true, feedback: { ...feedback, sessionNumber: context.sessionNumber, hasLessonContent: Boolean(context.lesson.title || context.lesson.topics.length) } });
+});
+
+app.put('/api/class-feedback/:recordId/save', (req, res) => {
+  const content = typeof req.body?.content === 'string' ? req.body.content.trim() : '';
+  if (!content || content.length > 1600) return res.status(400).json({ error: 'invalid_class_feedback', message: 'Nhận xét chung cần có nội dung và không quá 1.600 ký tự.' });
+  const record = db.prepare('SELECT id,class_session_id AS sessionId,current_version AS currentVersion FROM class_feedback_records WHERE id=?')
+    .get(req.params.recordId);
+  if (!record) return res.status(404).json({ error: 'class_feedback_not_found' });
+  const result = db.transaction(() => {
+    const previous = db.prepare('SELECT source_snapshot AS sourceSnapshot,model_name AS modelName FROM class_feedback_versions WHERE class_feedback_record_id=? AND version=?')
+      .get(record.id, record.currentVersion);
+    const version = record.currentVersion + 1;
+    db.prepare(`UPDATE class_feedback_records SET status='approved',current_version=?,approved_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?`)
+      .run(version, record.id);
+    db.prepare(`INSERT INTO class_feedback_versions(id,class_feedback_record_id,version,content,source_snapshot,origin,model_name)
+      VALUES(?,?,?,?,?,'teacher',?)`).run(crypto.randomUUID(), record.id, version, content, previous?.sourceSnapshot || '{}', previous?.modelName || '');
+    db.prepare(`INSERT INTO audit_events(id,event_type,entity_type,entity_id) VALUES(?, 'class_feedback.saved_approved', 'class_feedback_record', ?)`)
+      .run(crypto.randomUUID(), record.id);
+    return { recordId: record.id, version, status: 'approved', content, modelName: previous?.modelName || '' };
+  })();
+  res.json({ ok: true, feedback: result });
+});
+
+function feedbackSourceSnapshot(recordId, maxVersion, requiredField = null) {
+  const versions = db.prepare(`
+    SELECT source_snapshot AS sourceSnapshot
+    FROM feedback_versions
+    WHERE feedback_record_id = ? AND version <= ?
+    ORDER BY version DESC
+  `).all(recordId, maxVersion);
+  for (const row of versions) {
+    try {
+      const snapshot = JSON.parse(row.sourceSnapshot || '{}');
+      if (snapshot && typeof snapshot === 'object' && !Array.isArray(snapshot) &&
+          Object.keys(snapshot).some(key => key !== 'finalizedFromVersion') &&
+          (!requiredField || Object.hasOwn(snapshot, requiredField))) return snapshot;
+    } catch {}
+  }
+  return {};
+}
+
+function feedbackContext(sessionId, studentId, selectedTraits = [], currentTraitsReviewed = false) {
   const session = activeSessionStudent(sessionId, studentId);
   if (!session) return null;
   const currentObservation = db.prepare(`
@@ -282,17 +479,37 @@ function feedbackContext(sessionId, studentId, selectedTraits = []) {
       sessionNumber: row.sessionNumber,
       content: row.content.slice(0, 1200),
     })),
+    previousTraitSnapshots: previousFeedbackRows.map(row => {
+      let snapshot = {};
+      try { snapshot = JSON.parse(row.sourceSnapshot || '{}'); } catch {}
+      return {
+        sessionNumber: row.sessionNumber,
+        reviewed: snapshot.currentTraitsReviewed === true,
+        traits: Array.isArray(snapshot.selectedTraits) ? readSelectedTraits(snapshot.selectedTraits) || [] : null,
+      };
+    }),
     assessment: assessment ? { ...assessment, criteria: scores } : null,
     selectedTraits,
+    currentTraitsReviewed,
   };
-  if (!context.selectedTraits.length) {
+  if (!context.selectedTraits.length && !currentTraitsReviewed) {
     const profile = db.prepare('SELECT traits_json AS traitsJson FROM student_trait_profiles WHERE student_id=?').get(studentId);
     try { context.selectedTraits = JSON.parse(profile?.traitsJson || '[]'); } catch { context.selectedTraits = []; }
     if (!context.selectedTraits.length) {
-      for (const prior of previousFeedbackRows) {
+      const priorTraitSources = db.prepare(`
+        SELECT fr.id AS recordId, fr.current_version AS currentVersion, cs.session_number AS sessionNumber
+        FROM feedback_records fr
+        JOIN class_sessions cs ON cs.id = fr.class_session_id
+        WHERE fr.student_id = ? AND cs.class_id = ? AND cs.session_number < ? AND fr.status = 'approved'
+        ORDER BY cs.session_number DESC, fr.approved_at DESC
+      `).all(studentId, session.classId, session.sessionNumber);
+      for (const prior of priorTraitSources) {
+        const saved = feedbackSourceSnapshot(prior.recordId, prior.currentVersion, 'selectedTraits');
         try {
-          const saved = JSON.parse(prior.sourceSnapshot || '{}').selectedTraits;
-          if (Array.isArray(saved) && saved.length) { context.selectedTraits = readSelectedTraits(saved) || []; break; }
+          if (Array.isArray(saved.selectedTraits)) {
+            context.selectedTraits = readSelectedTraits(saved.selectedTraits) || [];
+            break;
+          }
         } catch {}
       }
     }
@@ -409,15 +626,12 @@ app.put('/api/sessions/:sessionId/assessments/:studentId', (req, res) => {
 });
 
 app.post('/api/sessions/:sessionId/feedback-drafts', async (req, res) => {
-  const session = db.prepare(`SELECT cs.id,cs.class_id AS classId,cs.session_number AS sessionNumber,
-      c.program_id AS programId,p.block_code AS blockCode
-    FROM class_sessions cs JOIN classes c ON c.id=cs.class_id JOIN programs p ON p.id=c.program_id
+  const session = db.prepare(`SELECT cs.id,cs.class_id AS classId,cs.session_number AS sessionNumber
+    FROM class_sessions cs JOIN classes c ON c.id=cs.class_id
     WHERE cs.id=?`).get(req.params.sessionId);
   if (!session) return res.status(404).json({ error: 'session_not_found' });
-  const checkpointNumbers = session.blockCode === 'robotics' ? [4,8] : session.blockCode === 'coding' ? [5,9] : [];
-  if (session.sessionNumber === 14 || checkpointNumbers.includes(session.sessionNumber)) {
-    return res.status(422).json({ error: 'special_session_not_supported', message: 'Nhận xét tự động hiện chỉ bật cho buổi thường; Checkpoint và Demo sẽ làm sau.' });
-  }
+  const classContext = classFeedbackContext(session.id);
+  if (!classContext) return res.status(404).json({ error: 'session_not_found' });
   const roster = db.prepare(`
     SELECT s.id, s.full_name AS fullName
     FROM enrollments e JOIN students s ON s.id = e.student_id
@@ -428,6 +642,7 @@ app.post('/api/sessions/:sessionId/feedback-drafts', async (req, res) => {
   if (roster.length > 20) return res.status(422).json({ error: 'batch_too_large', message: 'Một lượt hiện hỗ trợ tối đa 20 học viên; hãy chia lớp thành các nhóm nhỏ hơn.' });
 
   const traitsByStudentId = req.body?.traitsByStudentId || {};
+  const currentTraitsReviewed = req.body?.currentTraitsReviewed === true;
   const eligible = [];
   const skipped = [];
   for (const student of roster) {
@@ -438,20 +653,22 @@ app.post('/api/sessions/:sessionId/feedback-drafts', async (req, res) => {
     }
     const selectedTraits = readSelectedTraits(traitsByStudentId[student.id] || []);
     if (!selectedTraits) return res.status(400).json({ error: 'invalid_selected_traits', message: 'Có đặc điểm học viên không hợp lệ.' });
-    const data = feedbackContext(req.params.sessionId, student.id, selectedTraits);
+    const data = feedbackContext(req.params.sessionId, student.id, selectedTraits, currentTraitsReviewed);
     const hasVerifiedObservation = data?.currentObservation?.verificationStatus === 'verified';
     const hasSavedAssessment = Boolean(data?.context.assessment?.criteria?.length);
     const hasConfirmedTraits = Boolean(data?.context.selectedTraits.length);
-    if (!data || (!hasVerifiedObservation && !hasSavedAssessment && !hasConfirmedTraits)) {
-      skipped.push({ studentId: student.id, studentName: student.fullName, reason: 'Chưa có quan sát, điểm hoặc đặc điểm hồ sơ đã lưu để làm căn cứ.' });
+    const hasReviewedHistory = currentTraitsReviewed && Boolean(data?.previousFeedbackRows.length);
+    if (!data || (!hasVerifiedObservation && !hasSavedAssessment && !hasConfirmedTraits && !hasReviewedHistory)) {
+      skipped.push({ studentId: student.id, studentName: student.fullName, reason: 'Không có quan sát đã xác minh, điểm, đặc điểm hiện tại hoặc nhận xét lịch sử để đối chiếu.' });
       continue;
     }
     eligible.push({ student, data, ref: `S${eligible.length + 1}` });
   }
-  if (!eligible.length) return res.status(422).json({ error: 'no_eligible_students', message: 'Chưa học viên nào có quan sát buổi này đã lưu.', skipped });
-
   try {
-    const generated = await createFeedbackDraftBatch(eligible.map(item => ({ student_ref: item.ref, context: item.data.context })));
+    const generated = await createFeedbackDraftBatch(eligible.map(item => ({ student_ref: item.ref, context: item.data.context })), {
+      sessionNumber: classContext.sessionNumber,
+      lesson: classContext.lesson,
+    });
     const byRef = new Map();
     for (const comment of generated.comments) {
       if (!comment || typeof comment.student_ref !== 'string' || byRef.has(comment.student_ref)) {
@@ -465,8 +682,12 @@ app.post('/api/sessions/:sessionId/feedback-drafts', async (req, res) => {
     if (byRef.size !== eligible.length || eligible.some(item => !byRef.has(item.ref))) {
       return res.status(502).json({ error: 'invalid_ai_response', message: 'Gemini chưa trả đủ nhận xét cho cả nhóm; chưa lưu nhận xét nào.' });
     }
+    if (!generated.classMessage || generated.classMessage.length > 1600) {
+      return res.status(502).json({ error: 'invalid_ai_response', message: 'Nhận xét chung của lớp chưa hợp lệ; chưa lưu batch.' });
+    }
 
-    const drafts = db.transaction(() => eligible.map(item => {
+    const savedBatch = db.transaction(() => {
+      const drafts = eligible.map(item => {
       const comment = byRef.get(item.ref);
       const content = `Điểm mạnh\n${comment.strengths.trim()}\n\nĐiểm cần cải thiện\n${comment.improvements.trim()}\n\nLời khuyên\n${comment.advice.trim()}`;
       const existing = db.prepare('SELECT id,current_version AS currentVersion FROM feedback_records WHERE class_session_id = ? AND student_id = ?')
@@ -487,13 +708,31 @@ app.post('/api/sessions/:sessionId/feedback-drafts', async (req, res) => {
           recentObservationIds: item.data.recentObservations.map(row => row.id),
           previousFeedbackIds: item.data.previousFeedbackRows.map(row => row.id),
           selectedTraits: item.data.context.selectedTraits,
+          currentTraitsReviewed: item.data.context.currentTraitsReviewed,
           batchRef: item.ref,
         }), generated.model);
       db.prepare(`INSERT INTO audit_events(id,event_type,entity_type,entity_id) VALUES(?, 'feedback.draft_created', 'feedback_record', ?)`)
         .run(crypto.randomUUID(), recordId);
-      return { recordId, version, studentId: item.student.id, studentName: item.student.fullName, content };
-    }))();
-    res.json({ ok: true, model: generated.model, drafts, skipped });
+        return { recordId, version, studentId: item.student.id, studentName: item.student.fullName, content };
+      });
+      const existingClassFeedback = db.prepare('SELECT id,status,current_version AS currentVersion FROM class_feedback_records WHERE class_session_id=?').get(session.id);
+      const recordId = existingClassFeedback?.id || crypto.randomUUID();
+      const version = (existingClassFeedback?.currentVersion || 0) + 1;
+      if (existingClassFeedback) {
+        db.prepare(`UPDATE class_feedback_records SET status='draft',current_version=?,approved_at=NULL WHERE id=?`).run(version, recordId);
+      } else {
+        db.prepare(`INSERT INTO class_feedback_records(id,class_session_id,status,current_version) VALUES(?,?,'draft',?)`).run(recordId, session.id, version);
+      }
+      const sourceSnapshot = JSON.stringify({ sessionNumber: classContext.sessionNumber, lesson: classContext.lesson });
+      db.prepare(`INSERT INTO class_feedback_versions(id,class_feedback_record_id,version,content,source_snapshot,origin,model_name)
+        VALUES(?,?,?,?,?,'ai',?)`).run(crypto.randomUUID(), recordId, version, generated.classMessage, sourceSnapshot, generated.model);
+      db.prepare(`INSERT INTO audit_events(id,event_type,entity_type,entity_id) VALUES(?, 'class_feedback.draft_created', 'class_feedback_record', ?)`)
+        .run(crypto.randomUUID(), recordId);
+      const classFeedback = { recordId, status: 'draft', version, sessionNumber: classContext.sessionNumber, content: generated.classMessage, modelName: generated.model,
+        hasLessonContent: Boolean(classContext.lesson.title || classContext.lesson.topics.length) };
+      return { drafts, classFeedback };
+    })();
+    res.json({ ok: true, model: generated.model, ...savedBatch, skipped });
   } catch (error) {
     if (error.code === 'gemini_not_configured' || error.code === 'invalid_ai_response' || error.code === 'ai_response_incomplete') {
       return res.status(502).json({ error: error.code, message: error.message });
@@ -571,9 +810,10 @@ app.put('/api/feedback/:feedbackId', (req, res) => {
     if (!record) return null;
     if (record.status !== 'draft') return { conflict: true };
     const version = record.currentVersion + 1;
+    const sourceSnapshot = feedbackSourceSnapshot(record.id, record.currentVersion);
     db.prepare('UPDATE feedback_records SET current_version=? WHERE id=?').run(version, record.id);
-    db.prepare(`INSERT INTO feedback_versions(id,feedback_record_id,version,content,origin) VALUES(?,?,?,?,'teacher')`)
-      .run(crypto.randomUUID(), record.id, version, content.trim());
+    db.prepare(`INSERT INTO feedback_versions(id,feedback_record_id,version,content,source_snapshot,origin) VALUES(?,?,?,?,?,'teacher')`)
+      .run(crypto.randomUUID(), record.id, version, content.trim(), JSON.stringify(sourceSnapshot));
     db.prepare(`INSERT INTO audit_events(id,event_type,entity_type,entity_id) VALUES(?, 'feedback.edited', 'feedback_record', ?)`)
       .run(crypto.randomUUID(), record.id);
     return { recordId: record.id, version };
@@ -591,10 +831,14 @@ app.put('/api/feedback/:feedbackId/save', (req, res) => {
     if (!record) return null;
     if (record.status !== 'draft') return { conflict: true };
     const version = record.currentVersion + 1;
+    const sourceSnapshot = {
+      ...feedbackSourceSnapshot(record.id, record.currentVersion),
+      finalizedFromVersion: record.currentVersion,
+    };
     db.prepare(`UPDATE feedback_records SET status='approved',current_version=?,approved_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id=?`)
       .run(version, record.id);
     db.prepare(`INSERT INTO feedback_versions(id,feedback_record_id,version,content,source_snapshot,origin) VALUES(?,?,?,?,?,'teacher')`)
-      .run(crypto.randomUUID(), record.id, version, content.trim(), JSON.stringify({ finalizedFromVersion: record.currentVersion }));
+      .run(crypto.randomUUID(), record.id, version, content.trim(), JSON.stringify(sourceSnapshot));
     db.prepare(`INSERT INTO audit_events(id,event_type,entity_type,entity_id) VALUES(?, 'feedback.saved_approved', 'feedback_record', ?)`)
       .run(crypto.randomUUID(), record.id);
     return { recordId: record.id, version, status: 'approved' };

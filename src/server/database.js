@@ -47,6 +47,15 @@ if (currentVersionAfterCheckpoints < 4) {
     db.pragma('user_version = 4');
   })();
 }
+const currentVersionAfterStudentTraits = db.pragma('user_version', { simple: true });
+if (currentVersionAfterStudentTraits < 5) {
+  const migrationPath = path.join(root, 'database', 'migrations', '005_class_feedback.sql');
+  const migrationSql = fs.readFileSync(migrationPath, 'utf8');
+  db.transaction(() => {
+    db.exec(migrationSql);
+    db.pragma('user_version = 5');
+  })();
+}
 
 const seedPrograms = db.prepare('INSERT OR IGNORE INTO programs (id, block_code, name) VALUES (?, ?, ?)');
 db.transaction(() => {

@@ -48,20 +48,26 @@ Shortcut mở/dừng lưu PID và token đóng cục bộ trong `%LOCALAPPDATA%\
 - Nhập, đọc và cập nhật nội dung giáo trình theo chương trình, cấp B/A/I và buổi 1–14.
 - Lưu phiên bản lịch sử mỗi lần thay đổi giáo trình.
 - Đọc danh sách lớp, sĩ số và roster/chi tiết lớp từ database.
+- Thêm hồ sơ học viên mới vào lớp đang hoạt động; hồ sơ và ghi danh được lưu cùng transaction trong SQLite.
 - Màn hình lớp tự lấy nội dung của buổi hiện tại từ Giáo trình & rubric theo chương trình, cấp và số buổi; quan sát đã xác minh vẫn được lưu riêng theo học viên và có lịch sử chỉnh sửa.
-- Tạo nhận xét cho một lớp trong một yêu cầu Gemini (tối đa 20 học viên); mỗi em có bản nháp riêng dựa trên quan sát, điểm đã lưu, đặc điểm, giáo trình và nhận xét đã lưu trước. Batch bỏ qua nhận xét đã có; nếu chưa chọn đặc điểm cho buổi này, hiện dùng tự động đặc điểm hồ sơ, rồi đặc điểm từ snapshot nhận xét đã lưu gần nhất. Đặc điểm hồ sơ có phiên bản lịch sử. Ngữ cảnh giáo trình được tách chủ đề/bài tập kể cả khi dữ liệu bị dính dòng; prompt bắt buộc liên hệ nhận xét với chủ đề buổi hiện tại. Học viên không có căn cứ được liệt kê để bổ sung. Giảng viên rà soát/sửa rồi lưu riêng từng nhận xét.
+- Tạo nhận xét cho một lớp trong một yêu cầu Gemini (tối đa 20 học viên); mỗi em có bản nháp riêng dựa trên quan sát, điểm đã lưu, đặc điểm đã được giảng viên rà soát, giáo trình và tối đa 6 nhận xét đã duyệt gần nhất. Batch bỏ qua nhận xét đã có; truy vấn theo đúng học viên và lớp nên tự bỏ qua buổi trước chưa có nhận xét. Đặc điểm checkbox có thể lưu riêng vào hồ sơ. Học viên thiếu căn cứ được liệt kê để bổ sung. Giảng viên rà soát/sửa rồi lưu riêng từng nhận xét.
+  - Cùng lượt tạo batch có thêm bản nháp thông báo chung cho phụ huynh. Prompt hướng dẫn phần thông báo chỉ dùng chủ đề/nội dung giáo trình, không nêu tên học viên hoặc nhận xét/xếp loại cá nhân hay cả lớp. Phần này được tạo trong cùng yêu cầu Gemini với các ngữ cảnh nhận xét cá nhân; giáo viên cần rà soát và lưu trước khi nút sao chép xuất hiện. Ứng dụng không tự gửi Zalo. Nếu thiếu nội dung giáo trình, giao diện cảnh báo và chặn sao chép.
+  - Đã nhập dữ liệu cục bộ từ `Class/*.txt`: thêm GA52, GA58, GA59, GB63, JSA19, JSI16, PTA25; PTA24 đã có. Danh sách học viên, buổi hiện tại và nhận xét lịch sử được lưu trong SQLite; ngày/lịch/điểm danh không có trong file được để trống. Nhận xét chung phụ huynh được lưu theo buổi kèm lịch sử phiên bản, sau khi rà soát/lưu mới sao chép thủ công sang Zalo.
 - Điểm rubric Checkpoint Coding buổi 5/9 và Robotics buổi 4/8 được nhập riêng theo từng học viên; mỗi lần lưu tạo phiên bản lịch sử. Practice Score và Checkpoint Score lưu cùng lần đánh giá.
-- Các nhận xét đã lưu của cùng học viên trong lớp được đưa vào ngữ cảnh buổi sau để đối chiếu; bản nháp chưa lưu không được dùng làm lịch sử.
+- Prototype có thao tác lưu trữ lớp và lên cấp tạo lớp kế tiếp, giữ lịch sử ghi danh. Chưa kiểm tra runtime các luồng này.
 - Yêu cầu Gemini dùng `store: false`; API key không được gửi tới trình duyệt.
 - Database schema đã có cấu trúc nền cho tài khoản, lớp, học viên, ghi danh, buổi học, quan sát, rubric, đánh giá, nhận xét, audit và backup.
 
 ## Giới hạn hiện tại
 
-- Danh sách lớp và chi tiết GB1, nội dung giáo trình, quan sát, bản nháp nhận xét, điểm Checkpoint và phiên bản đặc điểm hồ sơ được lưu/đọc qua SQLite. Lựa chọn đặc điểm cho buổi hiện tại vẫn tách khỏi hồ sơ dài hạn. Nhận xét batch là một lần gọi Gemini cho một lớp (tối đa 20 học viên), không phải một lần cho toàn bộ lớp học; từng bản nháp cần rà soát và lưu riêng. Demo, tạo/sửa lớp, học viên, backup/import/export vẫn chưa được nối đầy đủ.
+- Danh sách lớp, chi tiết lớp, thêm học viên vào lớp, nội dung giáo trình, quan sát, bản nháp nhận xét, điểm Checkpoint và phiên bản đặc điểm hồ sơ được lưu/đọc qua SQLite. Lựa chọn đặc điểm cho buổi hiện tại vẫn tách khỏi hồ sơ dài hạn. Nhận xét batch là một lần gọi Gemini cho một lớp (tối đa 20 học viên); từng bản nháp cần rà soát và lưu riêng. Chỉnh sửa hồ sơ học viên, tạo/sửa lớp độc lập, Demo, backup/import/export vẫn chưa được nối đầy đủ.
 - Gemini chỉ gọi được khi backend khởi động với API key hợp lệ và máy có Internet. Nếu model chính trả lỗi model 404, quota 429 hoặc lỗi dịch vụ 5xx, backend thử model dự phòng `gemini-3.5-flash-lite`; quota và khả dụng vẫn phụ thuộc giới hạn project/model của Google. Chưa xác thực trực tiếp với tài khoản Gemini của người dùng trong phiên này.
-- Chưa có đăng nhập hoặc kiểm tra Internet bắt buộc. API cục bộ hiện chỉ bind loopback và chỉ nên dùng dữ liệu giả đến khi hoàn tất xác thực, backup/restore và kiểm chứng.
-- Chưa nhập dữ liệu học viên thật; không dùng prototype cho dữ liệu thật cho đến khi hoàn thiện xác thực, phân quyền và backup.
+- Chưa có đăng nhập/phân quyền hoặc kiểm tra Internet bắt buộc. Backend chỉ bind loopback. Theo yêu cầu người dùng, SQLite local hiện có dữ liệu học viên thật để thử nghiệm; ứng dụng chưa production-ready, không mở LAN/deploy và không đưa dữ liệu/backup lên Git.
 - Prototype mở trực tiếp bằng `file://` sẽ không kết nối backend; hãy chạy máy chủ theo hướng dẫn phía trên.
+
+## Khôi phục dự án
+
+- `RECOVERY.md`: cách khôi phục archive cục bộ và trạng thái dự án khi chuyển sang phiên Codex khác. Archive chứa dữ liệu học viên; không đưa lên Git.
 
 ## Tài liệu dự án
 

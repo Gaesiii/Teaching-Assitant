@@ -91,33 +91,43 @@ async function createInteractionWithFallback(client, input, schema, maxOutputTok
   throw lastError || new Error('Không gọi được Gemini.');
 }
 
-async function createFeedbackDraftBatch(items) {
+async function createFeedbackDraftBatch(items, classContext) {
   if (!configured()) {
     const error = new Error('Gemini API key chưa được cấu hình cho backend.');
     error.code = 'gemini_not_configured';
     throw error;
   }
-  if (!Array.isArray(items) || items.length < 1 || items.length > 20) throw new Error('Batch cần từ 1 đến 20 học viên.');
+  if (!Array.isArray(items) || items.length > 20 || !classContext?.lesson) throw new Error('Batch cần tối đa 20 học viên và nội dung buổi học cho nhận xét chung.');
   const { GoogleGenAI } = await import('@google/genai');
   const client = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
-  const input = `Bạn là trợ lý soạn nhận xét giáo dục bằng tiếng Việt. Tạo một nhận xét RIÊNG cho từng mã học viên bên dưới và tuyệt đối không trộn dữ liệu giữa các em.
+  const input = `Bạn là trợ lý soạn nhận xét giáo dục bằng tiếng Việt. Tạo nhận xét RIÊNG cho từng mã học viên bên dưới và một thông báo CHUNG dành cho phụ huynh của cả lớp.
 
 Quy tắc:
 - Chỉ dùng căn cứ nằm trong đúng mục của từng học viên. Tên và danh tính đã được loại bỏ.
 - Giáo trình là nội dung của buổi hiện tại. Bắt buộc tạo nhận xét gắn với lesson.topics cụ thể và căn cứ riêng của học viên; ít nhất hai trong ba mục strengths/improvements/advice phải liên hệ trực tiếp với chủ đề. Mục advice luôn phải nêu một chủ đề/hoạt động cụ thể của buổi này cùng một cách luyện tập có thể thực hiện.
 - Nếu lesson.topics trống thì không tự tạo chủ đề; khi đó chỉ dùng quan sát/điểm/đặc điểm của học viên và nói rõ lời khuyên thực hành chung, không bịa nội dung bài.
 - Không suy diễn rằng học viên đã làm/đạt hoạt động trong giáo trình nếu quan sát/điểm không xác nhận. Khi thiếu bằng chứng, dùng cách diễn đạt hướng dẫn như “Khi thực hành ..., con hãy thử ...”. Không biến workshop của buổi hiện tại thành hoạt động “các buổi tới”; không nhắc nội dung buổi sau.
-- Ưu tiên quan sát hiện tại và điểm đã lưu. Quan sát cũ/nhận xét cũ chỉ để đối chiếu, không tự kết luận tiến bộ hoặc hành vi hiện tại.
+- Dùng lịch sử đã lưu để so sánh theo thời gian, không biến dữ liệu cũ thành bằng chứng của buổi hiện tại. Trường currentTraitsReviewed=true nghĩa là giảng viên đã rà soát trạng thái từng em trong buổi này: selectedTraits liệt kê đặc điểm đang được ghi nhận; đặc điểm không có trong danh sách được xác nhận là không còn được ghi nhận ở buổi này.
+- previousSavedFeedback chứa tối đa sáu nhận xét đã duyệt gần nhất của đúng học viên trong đúng lớp, sắp từ buổi mới nhất; buổi không có nhận xét sẽ không xuất hiện. Nếu buổi liền trước không có nhận xét, dùng mục gần nhất còn có trong danh sách để đối chiếu và nêu đúng số buổi của căn cứ đó.
+- So sánh selectedTraits và previousTraitSnapshots với các nhận xét đã lưu. Nếu một khó khăn cũ tiếp tục được tick hôm nay, nêu rõ đây là biểu hiện còn được ghi nhận; nếu trước đây được ghi nhận nhưng hôm nay đã bỏ tick sau khi rà soát, có thể khen chuyển biến trong buổi này, không tuyên bố đã khắc phục lâu dài. Nếu một điểm mạnh cũ tiếp tục được tick, tuyên dương sự duy trì; nếu hôm nay không còn được ghi nhận, nhắc em duy trì lại bằng lời khuyên hỗ trợ, không kết luận sa sút chỉ từ một buổi.
+- Chỉ gọi một hành vi là lặp lại/thường xuyên khi nhiều buổi trong lịch sử cùng ghi nhận điều đó. Nếu lịch sử chỉ có một nhận xét, nêu đúng một lần trước hoặc một buổi trước. Đặc điểm được trích từ nhận xét nhập tay nhưng không có snapshot cấu trúc chỉ là ghi nhận lịch sử, không phải trạng thái đã xác minh cho buổi này.
+- Nếu currentTraitsReviewed không phải true, không suy luận rằng đặc điểm bị thiếu trong danh sách là đã cải thiện; khi đó chỉ dùng đặc điểm đang có, quan sát hiện tại hoặc điểm.
 - Không nêu ngày cụ thể, không bịa dữ kiện, không chẩn đoán. Không lặp máy móc câu chữ giữa học viên.
-- Nếu các đặc điểm được tick mâu thuẫn nhau (ví dụ tập trung và mất tập trung), không khẳng định đồng thời cả hai; ưu tiên quan sát/điểm buổi này hoặc lược bỏ kết luận chưa rõ.
+- Nếu các đặc điểm hiện tại được tick mâu thuẫn nhau (ví dụ tập trung và mất tập trung), không khẳng định đồng thời cả hai; ưu tiên quan sát/điểm buổi này hoặc lược bỏ kết luận chưa rõ.
 - Mỗi mục strengths, improvements, advice tối đa hai câu ngắn; tổng hợp dữ liệu cá nhân, không liệt kê lại nguyên danh sách đặc điểm. Không được để nhận xét của các học viên giống nhau chỉ vì cùng được chọn một đặc điểm; dùng đúng quan sát/điểm riêng và chọn khía cạnh bài học phù hợp với em đó.
-- Trả JSON đúng schema. Phải có đúng một phần tử cho mỗi student_ref, giữ nguyên mã và không thêm mã khác.
+- class_message dành cho nhóm phụ huynh: viết tiếng Việt chuẩn mực, 2–4 câu ngắn, giọng trung tính và thân thiện. Chỉ tóm tắt chủ đề/nội dung/kỹ năng được cung cấp trong class_context.lesson; không dùng bất kỳ nhận xét, điểm, quan sát hay đặc điểm riêng nào của học viên. Không nêu tên, không nhận xét/xếp loại/khen chê cả lớp hoặc một cá nhân, không đưa thông tin tiêu cực, không khẳng định học sinh đã làm tốt/đạt được điều gì nếu căn cứ chỉ là giáo trình. Có thể kết thúc bằng câu hỏi gợi ý phụ huynh trò chuyện với con về chủ đề buổi học; không giao bài hoặc tự đặt yêu cầu.
+- Nếu lesson.title, lesson.topics và lesson.curriculumContent đều trống, không bịa nội dung: class_message phải là câu ngắn đề nghị giảng viên bổ sung chủ đề buổi học.
+- Trả JSON đúng schema. Phải có đúng một phần tử cho mỗi student_ref, giữ nguyên mã và không thêm mã khác; kể cả khi không có học viên đủ căn cứ, vẫn trả class_message.
 
-Dữ liệu:
-${JSON.stringify(items, null, 2)}`;
+Dữ liệu học viên:
+${JSON.stringify(items, null, 2)}
+
+Ngữ cảnh riêng để viết class_message (chỉ lấy dữ liệu trong phần này, không trộn với dữ liệu học viên):
+${JSON.stringify(classContext, null, 2)}`;
   const schema = {
     type: 'object',
     properties: {
+      class_message: { type: 'string' },
       comments: {
         type: 'array',
         items: {
@@ -132,7 +142,7 @@ ${JSON.stringify(items, null, 2)}`;
         },
       },
     },
-    required: ['comments'],
+    required: ['class_message', 'comments'],
   };
   const { response, usedModel } = await createInteractionWithFallback(client, input, schema, 6000);
   if (response.status === 'incomplete') {
@@ -152,7 +162,12 @@ ${JSON.stringify(items, null, 2)}`;
     error.code = 'invalid_ai_response';
     throw error;
   }
-  return { comments: parsed.comments, model: usedModel };
+  if (typeof parsed.class_message !== 'string' || !parsed.class_message.trim()) {
+    const error = new Error('Gemini chưa trả nội dung nhận xét chung hợp lệ.');
+    error.code = 'invalid_ai_response';
+    throw error;
+  }
+  return { comments: parsed.comments, classMessage: parsed.class_message.trim(), model: usedModel };
 }
 
 module.exports = { configured, createFeedbackDraft, createFeedbackDraftBatch, model, fallbackModel };
