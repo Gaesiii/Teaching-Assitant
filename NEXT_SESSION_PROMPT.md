@@ -1,0 +1,37 @@
+# Prompt bàn giao cho tài khoản tiếp theo
+
+Bạn tiếp nhận dự án Teacher Assistant trong thư mục `D:\Work\midx\NhanXet`. Hãy đọc theo thứ tự `AGENTS.md`, `HANDOFF.md`, `README.md`, rồi xem các file mã liên quan trước khi sửa.
+
+## Trạng thái hiện tại
+
+- Web local-first dùng Node.js/Express và SQLite trên Windows; dữ liệu lớp/học viên/nhận xét là dữ liệu giả lập. Chưa dùng dữ liệu học viên thật.
+- UI tổng thể đã được người dùng chấp thuận. SQLite, màn hình lớp/giáo trình/quan sát/nhận xét, batch Gemini, điểm Checkpoint và lưu đặc điểm học viên đã nối một phần.
+- GB1 có 6 học viên giả lập và 14 buổi. Màn hình lớp có dropdown từng buổi; batch nhận xét bỏ qua học viên đã có nhận xét trong buổi đó. Batch chỉ bật cho buổi thường; Checkpoint/Demo để giai đoạn sau.
+- Đã nhập 293 template giáo trình có thể lấy từ bốn API của extension MindX Auto Grader vào SQLite. 20/21 tổ hợp môn/cấp có đủ 14 buổi. API thiếu Robotics SEMI Intensive buổi 14; không tự tạo nội dung.
+- Nội dung được chuyển HTML sang text; các bản ghi cũ của GameMaker B buổi 1/2 có version lịch sử. Audit DB sau import: không có template rỗng, HTML thô hoặc lỗi khóa ngoại.
+- Giáo trình nên xem lại trên UI sau khi tải trang bằng `Ctrl+F5`. Người dùng muốn tự audit toàn bộ nội dung rồi mới làm tiếp.
+
+## Bản sao lưu và Git
+
+- Bản sao SQLite mới nhất ở `data/backups/teacher-assistant-handoff-20261215T093502Z.sqlite` (293 templates; foreign-key check sạch). Bản này và toàn bộ `data/` phải ở local, không đưa lên Git.
+- Bản trước khi nhập giáo trình: `data/backups/teacher-assistant-before-curriculum-import-2026-12-15T09-23-27-200Z.sqlite`.
+- GitHub remote `origin` là repository public. Người dùng yêu cầu đẩy mã và tài liệu cần thiết lên Git. Chỉ commit mã nguồn và tài liệu đã rà soát; tuyệt đối không đẩy SQLite/backup, API key, file DPAPI, dữ liệu cá nhân hoặc tài liệu handoff có thông tin học viên.
+- Lần thử truy cập remote gần nhất thất bại vì GitHub báo `Invalid username or token`; `gh` CLI chưa được cài. Các thay đổi đã chuẩn bị/commit local cần được push sau khi Git Credential Manager hoặc VS Code đăng nhập GitHub.
+- Thư mục `Mindx-auto-grader-extension-main/` là mã extension tham khảo do người dùng cung cấp, hiện chưa được commit. Chỉ đưa lên Git nếu đã rà soát quyền/secret và thấy thực sự cần; nội dung giáo trình đã được copy vào SQLite.
+
+## Quy tắc nghiệp vụ quan trọng
+
+- Không suy diễn hành vi cũ thành hành vi hiện tại nếu không có quan sát mới. Đặc điểm hồ sơ hoặc đặc điểm trong nhận xét trước chỉ dùng theo quy trình đã lưu và phải tránh khẳng định tiến bộ khi thiếu bằng chứng.
+- Nhận xét phải có căn cứ nội dung đúng buổi, điểm/quan sát đã xác minh và đặc điểm đã lưu; không bịa kết quả hay ngày.
+- Nhận xét AI là bản nháp để giảng viên sửa/lưu. Không tự động gửi cho phụ huynh.
+- API key Gemini chỉ được đọc bởi backend qua DPAPI/local secret; không đưa key vào Git, chat, log hay prompt.
+- Không thêm lại `Generate All Classes`. Không sửa tài liệu nguồn hoặc dữ liệu hiện có ngoài yêu cầu.
+- Theo `AGENTS.md`: không chạy test, cài package, deploy hay thao tác ngoài phạm vi nếu người dùng chưa yêu cầu. Khi có thay đổi đáng kể, cập nhật `HANDOFF.md`.
+
+## Việc tiếp theo
+
+1. Chờ người dùng rà soát các template đã nhập trên UI; nếu có sai nội dung, sửa theo yêu cầu và giữ lịch sử phiên bản.
+2. Hoàn tất xác thực GitHub/push commit local nếu credential đã được cấu hình; không hỏi hoặc nhận API key/mật khẩu qua chat.
+3. Tiếp tục các hạng mục sản phẩm sau khi người dùng báo audit xong. Checkpoint/Demo, đăng nhập/phân quyền, backup/restore và CRUD vẫn là các phần chưa hoàn thiện.
+
+Giao tiếp với người dùng bằng tiếng Việt, chủ động nêu chính xác những gì đã kiểm tra và giới hạn chưa xác minh. Không nói đã kiểm tra UI runtime nếu chỉ xem database hoặc mã nguồn.

@@ -1,0 +1,36 @@
+{
+  "name": "nhanxet",
+  "version": "1.0.0",
+  "description": "Local-first teacher assistant backend",
+  "main": "src/server/index.js",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "start": "node src/server/index.js",
+    "start:secure": "powershell -NoProfile -ExecutionPolicy Bypass -File ./start.ps1",
+    "app:open": "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ./open-app.ps1",
+    "app:stop": "powershell -NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File ./stop-app.ps1",
+    "app:shortcuts": "powershell -NoProfile -ExecutionPolicy Bypass -File ./create-shortcuts.ps1",
+    "key:set": "powershell -NoProfile -ExecutionPolicy Bypass -File ./set-gemini-key.ps1",
+    "key:remove": "powershell -NoProfile -ExecutionPolicy Bypass -File ./remove-gemini-key.ps1"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/datvipprono1/Teaching-Assitant.git"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/datvipprono1/Teaching-Assitant/issues"
+  },
+  "homepage": "https://github.com/datvipprono1/Teaching-Assitant#readme",
+  "dependencies": {
+    "@google/genai": "^3.9.0",
+    "better-sqlite3": "^12.10.0",
+    "express": "^5.3.0"
+  },
+  "private": true
+}
