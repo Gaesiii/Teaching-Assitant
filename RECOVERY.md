@@ -1,4 +1,4 @@
-﻿# Teacher Assistant recovery notes
+# Teacher Assistant recovery notes
 
 Last packed: 2026-12-16 (Asia/Saigon)
 
@@ -14,7 +14,7 @@ Last packed: 2026-12-16 (Asia/Saigon)
 
 - Local-first Node/Express + SQLite app; it is still an in-progress prototype, not a production multi-user service.
 - The SQLite snapshot includes current class data and migration version 5. The class-wide parent message has per-session storage and version history in SQLite; no message is auto-sent to Zalo.
-- Seven additional classes were imported from `Class/*.txt`: GA52, GA58, GA59, GB63, JSA19, JSI16, PTA25. PTA24 already existed and was reconciled without replacing its roster. Existing GA1 and GB1 data were left untouched.
+- Seven additional classes were imported from local `Class/*.txt` files; an existing class roster was reconciled without replacing its student identities. Existing demo/test class data was left untouched. Class codes and all student-level data remain only in the local SQLite/files.
 - The imported classes have 14 sessions each, current lesson positions from their files, and the available latest individual feedback records. PTA24 feedback revisions were appended so prior versions remain available. Class dates and schedules were not present in the source and remain blank.
 - The database snapshot was checked with SQLite `integrity_check`; result was `ok`, and `foreign_key_check` returned no rows.
 - Source changes currently in the working tree are not necessarily in the public Git remote. The archive captures them, including migration 005 and the class-feedback UI/backend work.
