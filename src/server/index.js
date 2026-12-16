@@ -2,7 +2,7 @@ const crypto = require('node:crypto');
 const path = require('node:path');
 const express = require('express');
 const { db } = require('./database');
-const { configured: geminiConfigured, createFeedbackDraft, createFeedbackDraftBatch, model: geminiModel, fallbackModel: geminiFallbackModel } = require('./gemini');
+const { configured: geminiConfigured, createFeedbackDraft, createFeedbackDraftBatch, createClassMessageDraft, model: geminiModel, fallbackModel: geminiFallbackModel } = require('./gemini');
 
 const app = express();
 const host = '127.0.0.1';
@@ -18,6 +18,10 @@ const allowedFeedbackTraits = new Set([
   'Mất tập trung', 'Nói chuyện riêng', 'Thiếu chủ động', 'Thiếu tự giác', 'Tiếp thu chậm',
   'Làm bài chậm', 'Thiếu tư duy độc lập', 'Phụ thuộc AI', 'Giải quyết vấn đề yếu',
   'Kiến thức chưa vững', 'Ít chủ động chia sẻ', 'Thiếu luyện tập', 'Thái độ chưa ổn định',
+]);
+const positiveFeedbackTraits = new Set([
+  'Ngoan, lễ phép', 'Chăm chỉ', 'Chủ động', 'Tập trung', 'Tự giác', 'Tiếp thu nhanh',
+  'Hoàn thành tốt', 'Năng động', 'Hòa đồng', 'Sáng tạo', 'Cẩn thận', 'Thực hành tốt',
 ]);
 
 function readSelectedTraits(value) {
@@ -349,7 +353,7 @@ function curriculumBrief(content) {
 }
 
 function classFeedbackContext(sessionId) {
-  const session = db.prepare(`SELECT cs.id AS sessionId,cs.class_id AS classId,cs.session_number AS sessionNumber,
+  const session = db.prepare(`SELECT cs.id AS sessionId,cs.class_id AS classId,c.code AS classCode,cs.session_number AS sessionNumber,
       p.name AS programName,
       CASE WHEN cs.attendance_status='scheduled' AND ct.id IS NOT NULL THEN ct.title ELSE cs.title_snapshot END AS title,
       CASE WHEN cs.attendance_status='scheduled' AND ct.id IS NOT NULL THEN ct.content ELSE cs.content_snapshot END AS content
@@ -363,9 +367,26 @@ function classFeedbackContext(sessionId) {
   return {
     sessionId: session.sessionId,
     classId: session.classId,
+    classCode: session.classCode,
     sessionNumber: session.sessionNumber,
     lesson: { title: session.title || '', topics: brief.topics, curriculumContent: brief.topics.join('\n') },
   };
+}
+
+function anonymizeFeedbackText(content, names) {
+  let result = String(content || '');
+  const uniqueNames = [...new Set(names.filter(name => typeof name === 'string').map(name => name.trim()).filter(name => name.length >= 2))]
+    .sort((a, b) => b.length - a.length);
+  for (const name of uniqueNames) {
+    const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    result = result.replace(new RegExp(`(?<![\\p{L}\\p{N}])${escaped}(?![\\p{L}\\p{N}])`, 'giu'), '[học viên]');
+  }
+  return result;
+}
+
+function approvedFeedbackStrength(content) {
+  const match = String(content || '').match(/Điểm mạnh\s*\n([\s\S]*?)(?:\n\s*(?:Điểm cần cải thiện|Lời khuyên)|$)/i);
+  return match?.[1]?.trim() || '';
 }
 
 function readClassFeedback(sessionId) {
@@ -381,6 +402,74 @@ app.get('/api/sessions/:sessionId/class-feedback', (req, res) => {
   const feedback = readClassFeedback(context.sessionId);
   if (!feedback) return res.status(404).json({ error: 'class_feedback_not_found' });
   res.json({ ok: true, feedback: { ...feedback, sessionNumber: context.sessionNumber, hasLessonContent: Boolean(context.lesson.title || context.lesson.topics.length) } });
+});
+
+app.post('/api/sessions/:sessionId/class-feedback/draft', async (req, res) => {
+  const context = classFeedbackContext(req.params.sessionId);
+  if (!context) return res.status(404).json({ error: 'session_not_found' });
+  const traitsByStudentId = req.body?.traitsByStudentId;
+  if (!traitsByStudentId || typeof traitsByStudentId !== 'object' || Array.isArray(traitsByStudentId)) {
+    return res.status(400).json({ error: 'invalid_selected_traits', message: 'Thiếu lựa chọn đặc điểm đã rà soát của lớp.' });
+  }
+  const students = db.prepare("SELECT student_id AS studentId FROM enrollments WHERE class_id=? AND status='active'").all(context.classId);
+  const traitCounts = new Map();
+  for (const student of students) {
+    const selectedTraits = readSelectedTraits(traitsByStudentId[student.studentId] || []);
+    if (!selectedTraits) return res.status(400).json({ error: 'invalid_selected_traits', message: 'Có đặc điểm học viên không hợp lệ.' });
+    for (const trait of selectedTraits) {
+      if (positiveFeedbackTraits.has(trait)) traitCounts.set(trait, (traitCounts.get(trait) || 0) + 1);
+    }
+  }
+  const cohortEvidence = [...traitCounts]
+    .filter(([, count]) => count >= 2)
+    .map(([trait, studentCount]) => ({ trait, studentCount }));
+  const savedFeedbackRows = db.prepare(`SELECT s.full_name AS fullName,s.preferred_name AS preferredName,fv.content
+    FROM feedback_records fr
+    JOIN students s ON s.id=fr.student_id
+    JOIN feedback_versions fv ON fv.feedback_record_id=fr.id AND fv.version=fr.current_version
+    WHERE fr.class_session_id=? AND fr.status='approved'
+    ORDER BY s.full_name`).all(context.sessionId);
+  const reviewedFeedback = savedFeedbackRows.map(row => ({
+    strength: anonymizeFeedbackText(approvedFeedbackStrength(row.content), [row.fullName, row.preferredName]),
+  })).filter(item => item.strength);
+
+  try {
+    const generated = await createClassMessageDraft(context, cohortEvidence, reviewedFeedback);
+    if (generated.classMessage.length > 1600) {
+      return res.status(502).json({ error: 'invalid_ai_response', message: 'Thông báo chung vượt giới hạn độ dài; hãy tạo lại.' });
+    }
+    const feedback = db.transaction(() => {
+      const existing = db.prepare('SELECT id,current_version AS currentVersion FROM class_feedback_records WHERE class_session_id=?').get(context.sessionId);
+      const recordId = existing?.id || crypto.randomUUID();
+      const version = (existing?.currentVersion || 0) + 1;
+      if (existing) {
+        db.prepare("UPDATE class_feedback_records SET status='draft',current_version=?,approved_at=NULL WHERE id=?").run(version, recordId);
+      } else {
+        db.prepare("INSERT INTO class_feedback_records(id,class_session_id,status,current_version) VALUES(?,?,'draft',?)").run(recordId, context.sessionId, version);
+      }
+      const sourceSnapshot = JSON.stringify({ ...context, cohortEvidence, reviewedFeedbackCount: reviewedFeedback.length });
+      db.prepare(`INSERT INTO class_feedback_versions(id,class_feedback_record_id,version,content,source_snapshot,origin,model_name)
+        VALUES(?,?,?,?,?,'ai',?)`).run(crypto.randomUUID(), recordId, version, generated.classMessage, sourceSnapshot, generated.model);
+      db.prepare(`INSERT INTO audit_events(id,event_type,entity_type,entity_id) VALUES(?, 'class_feedback.draft_regenerated', 'class_feedback_record', ?)`)
+        .run(crypto.randomUUID(), recordId);
+      return { recordId, status: 'draft', version, content: generated.classMessage, modelName: generated.model,
+        sessionNumber: context.sessionNumber, hasLessonContent: Boolean(context.lesson.title || context.lesson.topics.length),
+        reviewedFeedbackCount: reviewedFeedback.length };
+    })();
+    res.json({ ok: true, feedback });
+  } catch (error) {
+    if (error.code === 'gemini_not_configured' || error.code === 'invalid_ai_response' || error.code === 'ai_response_incomplete') {
+      return res.status(502).json({ error: error.code, message: error.message });
+    }
+    if (String(error?.code || '').startsWith('SQLITE_')) {
+      console.error('Class feedback regeneration save failed:', { code: error.code, name: error?.name || 'Error' });
+      return res.status(500).json({ error: 'class_feedback_save_failed', message: 'Gemini đã phản hồi nhưng không lưu được thông báo chung vào SQLite.' });
+    }
+    const details = geminiProviderDetails(error);
+    console.error('Gemini class feedback regeneration failed:', { status: details.status, code: details.code, name: error?.name || 'Error' });
+    res.status(502).json({ error: 'gemini_request_failed', providerStatus: details.status, providerCode: details.code,
+      message: `${geminiFailureMessage(error)}${details.detail ? ` Chi tiết Google: ${details.detail}` : ''}` });
+  }
 });
 
 app.put('/api/class-feedback/:recordId/save', (req, res) => {
@@ -642,8 +731,8 @@ app.post('/api/sessions/:sessionId/feedback-drafts', async (req, res) => {
   const skipped = [];
   for (const student of roster) {
     const existingFeedback = db.prepare('SELECT status FROM feedback_records WHERE class_session_id=? AND student_id=?').get(req.params.sessionId, student.id);
-    if (existingFeedback) {
-      skipped.push({ studentId: student.id, studentName: student.fullName, reason: 'Buổi này đã có nhận xét; giữ nguyên để tránh tạo trùng hoặc ghi đè.' });
+    if (existingFeedback?.status === 'approved') {
+      skipped.push({ studentId: student.id, studentName: student.fullName, reason: 'Nhận xét buổi này đã được giảng viên lưu; giữ nguyên để tránh ghi đè.' });
       continue;
     }
     const selectedTraits = readSelectedTraits(traitsByStudentId[student.id] || []);
@@ -661,6 +750,7 @@ app.post('/api/sessions/:sessionId/feedback-drafts', async (req, res) => {
   }
   try {
     const generated = await createFeedbackDraftBatch(eligible.map(item => ({ student_ref: item.ref, context: item.data.context })), {
+      classCode: classContext.classCode,
       sessionNumber: classContext.sessionNumber,
       lesson: classContext.lesson,
     });
@@ -718,7 +808,7 @@ app.post('/api/sessions/:sessionId/feedback-drafts', async (req, res) => {
       } else {
         db.prepare(`INSERT INTO class_feedback_records(id,class_session_id,status,current_version) VALUES(?,?,'draft',?)`).run(recordId, session.id, version);
       }
-      const sourceSnapshot = JSON.stringify({ sessionNumber: classContext.sessionNumber, lesson: classContext.lesson });
+      const sourceSnapshot = JSON.stringify({ classCode: classContext.classCode, sessionNumber: classContext.sessionNumber, lesson: classContext.lesson });
       db.prepare(`INSERT INTO class_feedback_versions(id,class_feedback_record_id,version,content,source_snapshot,origin,model_name)
         VALUES(?,?,?,?,?,'ai',?)`).run(crypto.randomUUID(), recordId, version, generated.classMessage, sourceSnapshot, generated.model);
       db.prepare(`INSERT INTO audit_events(id,event_type,entity_type,entity_id) VALUES(?, 'class_feedback.draft_created', 'class_feedback_record', ?)`)

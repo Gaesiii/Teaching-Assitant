@@ -2,6 +2,11 @@
 
 Last packed: 2026-12-16 (Asia/Saigon)
 
+## Current local full archive
+
+- `TeacherAssistant-full-handoff-2026-12-16.zip` is stored beside the `NhanXet` workspace, outside the Git repository. It includes the current source, Git history, dependencies, `Class/`, a consistent SQLite snapshot, and local backups.
+- The archive contains private student information. Transfer it only through a private method to an authorized machine/account; never commit or push it to the public remote. Gemini DPAPI key remains outside the archive and must be re-entered with `npm run key:set` when needed.
+
 ## Restore
 
 1. Extract the archive into a new folder. It contains the current source tree, Git history, local `Class/` input files, dependencies, handoff documents, prior backups, and a consistent SQLite snapshot at `data/teacher-assistant.sqlite`.
