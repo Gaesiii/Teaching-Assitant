@@ -5,6 +5,34 @@ function configured() {
   return Boolean(process.env.GEMINI_API_KEY?.trim());
 }
 
+function hasVietnameseDiacritics(value) {
+  if (typeof value !== 'string') return false;
+  const marks = value.normalize('NFD').match(/[\u0300-\u036f]/g) || [];
+  return marks.length >= 2;
+}
+
+function outputHasVietnameseDiacritics(value) {
+  return hasVietnameseDiacritics(value);
+}
+
+function createDiacriticsError() {
+  const error = new Error('Gemini vẫn trả nội dung không đủ dấu tiếng Việt sau khi thử sửa; bản nháp chưa được lưu. Hãy thử lại hoặc tự nhập nội dung có dấu.');
+  error.code = 'invalid_ai_response';
+  return error;
+}
+
+async function ensureVietnameseDiacritics(client, output, schema, maxOutputTokens, isValid) {
+  if (isValid(output)) return { output, usedModel: null };
+  const input = `Hãy biên tập lại JSON sau thành tiếng Việt chuẩn có đầy đủ dấu Unicode. Tuyệt đối không phiên âm tiếng Việt bằng chữ Latin không dấu. Ví dụ, viết “Chào quý phụ huynh” thay vì “Chao quy phu huynh”. Giữ nguyên cấu trúc, mã tham chiếu và ý nghĩa; không thêm dữ kiện hoặc suy luận mới. Chỉ sửa chính tả/dấu tiếng Việt rồi trả JSON đúng schema.\n\nJSON cần sửa:\n${JSON.stringify(output, null, 2)}`;
+  const corrected = await createInteractionWithFallback(client, input, schema, maxOutputTokens);
+  if (corrected.response.status === 'incomplete') throw createDiacriticsError();
+  let parsed;
+  try { parsed = JSON.parse(corrected.response.output_text || 'null'); }
+  catch { throw createDiacriticsError(); }
+  if (!isValid(parsed)) throw createDiacriticsError();
+  return { output: parsed, usedModel: corrected.usedModel };
+}
+
 async function createFeedbackDraft(context) {
   if (!configured()) {
     const error = new Error('Gemini API key chưa được cấu hình cho backend.');
@@ -17,6 +45,7 @@ async function createFeedbackDraft(context) {
   const input = `Bạn là trợ lý soạn nhận xét giáo dục bằng tiếng Việt, ngắn gọn và tôn trọng phụ huynh.
 
 Quy tắc bắt buộc:
+- Toàn bộ nội dung phải là tiếng Việt chuẩn với dấu Unicode đầy đủ. Không được viết kiểu Telex, phiên âm tiếng Việt không dấu hoặc bỏ dấu trong bất kỳ trường nào.
 - Chỉ dùng dữ kiện trong phần CĂN CỨ bên dưới. Không tự thêm điểm, hành vi, kết quả, tiến bộ hoặc nội dung đã học.
 - Đặc điểm được giảng viên chọn là căn cứ đã xác nhận cho nhận xét này. Dùng chúng phù hợp ở mục điểm mạnh hoặc cần cải thiện; không viết rằng chúng vừa xảy ra trong buổi này nếu quan sát không nói vậy.
 - Ưu tiên quan sát của buổi hiện tại. Không biến quan sát cũ thành hành vi hiện tại; bỏ qua quan sát cũ nếu không cần thiết.
@@ -42,7 +71,7 @@ ${JSON.stringify(context, null, 2)}`;
     },
     required: ['strengths', 'improvements', 'advice'],
   };
-  const { response, usedModel } = await createInteractionWithFallback(client, input, schema, 900);
+  let { response, usedModel } = await createInteractionWithFallback(client, input, schema, 900);
 
   if (response.status === 'incomplete') {
     const error = new Error('Gemini đã dừng trước khi hoàn tất bản nháp. Hãy thử lại; nếu lặp lại, cần tăng giới hạn phản hồi.');
@@ -63,6 +92,10 @@ ${JSON.stringify(context, null, 2)}`;
     error.code = 'invalid_ai_response';
     throw error;
   }
+  const corrected = await ensureVietnameseDiacritics(client, result, schema, 900,
+    value => value && ['strengths', 'improvements', 'advice'].every(key => outputHasVietnameseDiacritics(value[key])));
+  result = corrected.output;
+  if (corrected.usedModel) usedModel = corrected.usedModel;
   return { result, model: usedModel };
 }
 
@@ -103,6 +136,7 @@ async function createFeedbackDraftBatch(items, classContext) {
   const input = `Bạn là trợ lý soạn nhận xét giáo dục bằng tiếng Việt. Tạo nhận xét RIÊNG cho từng mã học viên bên dưới và một thông báo CHUNG dành cho phụ huynh của cả lớp.
 
 Quy tắc:
+- Tất cả các trường văn bản phải viết tiếng Việt chuẩn có dấu Unicode đầy đủ. Không phiên âm tiếng Việt bằng chữ Latin không dấu, kể cả trong class_message.
 - Chỉ dùng căn cứ nằm trong đúng mục của từng học viên. Tên và danh tính đã được loại bỏ.
 - Giáo trình là nội dung của buổi hiện tại. Bắt buộc tạo nhận xét gắn với lesson.topics cụ thể và căn cứ riêng của học viên; ít nhất hai trong ba mục strengths/improvements/advice phải liên hệ trực tiếp với chủ đề. Mục advice luôn phải nêu một chủ đề/hoạt động cụ thể của buổi này cùng một cách luyện tập có thể thực hiện.
 - Nếu lesson.topics trống thì không tự tạo chủ đề; khi đó chỉ dùng quan sát/điểm/đặc điểm của học viên và nói rõ lời khuyên thực hành chung, không bịa nội dung bài.
@@ -144,7 +178,7 @@ ${JSON.stringify(classContext, null, 2)}`;
     },
     required: ['class_message', 'comments'],
   };
-  const { response, usedModel } = await createInteractionWithFallback(client, input, schema, 6000);
+  let { response, usedModel } = await createInteractionWithFallback(client, input, schema, 6000);
   if (response.status === 'incomplete') {
     const error = new Error('Gemini dừng trước khi hoàn thành batch. Hãy giảm số học viên trong một lượt hoặc thử lại.');
     error.code = 'ai_response_incomplete';
@@ -167,6 +201,11 @@ ${JSON.stringify(classContext, null, 2)}`;
     error.code = 'invalid_ai_response';
     throw error;
   }
+  const corrected = await ensureVietnameseDiacritics(client, parsed, schema, 6000, value =>
+    value && outputHasVietnameseDiacritics(value.class_message) && Array.isArray(value.comments) &&
+    value.comments.every(comment => ['strengths', 'improvements', 'advice'].every(key => outputHasVietnameseDiacritics(comment?.[key]))));
+  parsed = corrected.output;
+  if (corrected.usedModel) usedModel = corrected.usedModel;
   return { comments: parsed.comments, classMessage: parsed.class_message.trim(), model: usedModel };
 }
 

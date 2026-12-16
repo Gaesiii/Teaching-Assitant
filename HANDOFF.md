@@ -24,13 +24,14 @@ Thông tin trong mục **Trạng thái hiện tại** là nguồn sự thật. C
 - Buổi/quan sát/điểm: lớp có 14 buổi; ngày không có trong nguồn để trống. Quan sát đã xác minh lưu theo học viên/buổi. Checkpoint có schema rubric/assessment và lưu phiên bản; Demo và việc xác nhận điểm cần được rà soát thêm.
 - Nhận xét cá nhân: Gemini batch tối đa 20 học viên; loại học viên thiếu căn cứ và trả lý do; bỏ qua nhận xét đã tồn tại ở buổi hiện tại. Lấy tối đa 6 nhận xét đã duyệt gần nhất của đúng học viên/lớp, tự bỏ qua buổi không có nhận xét. Đặc điểm hiện tại được gửi với cờ giảng viên đã rà soát, để phân biệt đang tiếp diễn, cải thiện, duy trì hoặc suy giảm mà không coi nhận xét cũ là bằng chứng hiện tại. Bản AI là nháp, giảng viên phải rà soát/lưu.
 - Nhận xét chung phụ huynh: Gemini trả thêm `class_message`, giọng trung tính, chỉ dẫn dùng nội dung giáo trình, không nhắc cá nhân hoặc đánh giá lớp. Lưu theo buổi và có version history; có thể sửa/lưu rồi sao chép thủ công sang Zalo, không tự gửi. Lưu ý kỹ thuật: phần này dùng chung một yêu cầu Gemini với ngữ cảnh nhận xét cá nhân; prompt tách riêng `class_context`, nhưng dữ liệu không được cách ly thành request riêng. Cần giảng viên rà soát bản nháp.
-- Checkbox hành vi mở rộng từ 12 lên 38 mục; backend nhận các giá trị mới và tương thích giá trị cũ.
+- Danh sách tick đã được rút gọn còn 25 biểu hiện cốt lõi theo yêu cầu người dùng: 12 điểm mạnh và 13 mục cần cải thiện. Mục “Trầm tính, e dè” được đổi thành “Ít chủ động chia sẻ” để tập trung vào hành vi quan sát được. Dữ liệu đặc điểm cũ trong lịch sử không bị xóa; các mục không còn trong danh sách bị lọc khỏi lựa chọn hiện tại.
+- Batch và nhận xét cá nhân có hướng dẫn Gemini viết tiếng Việt có dấu; nếu kết quả thiếu dấu, backend thử yêu cầu Gemini sửa một lần rồi từ chối lưu nếu vẫn không đạt. Thêm nút sao chép riêng trên từng nhận xét cá nhân, cả ở batch và màn hình nhận xét một học viên. Chưa thử Gemini hoặc UI sau thay đổi này.
 - Lớp demo GB1 vẫn dùng dữ liệu giả. Database local có thêm 7 lớp mới từ file người dùng và PTA24 đã có từ trước. Tổng database snapshot mới nhất: 10 lớp, 59 hồ sơ học viên, 77 feedback records. Bảy lớp mới có 47 hồ sơ và 47 nhận xét lịch sử; PTA24 có 5 nhận xét được cập nhật bằng version mới, không xóa version cũ. Có 14 buổi cho mỗi lớp được nhập. Ngày/lịch/điểm danh/điểm rubric không có trong nguồn nên không tạo. Một dòng ghi chú học viên chưa ghi danh đã không được biến thành hồ sơ. Chi tiết nhận diện lớp và học viên chỉ nằm trong SQLite/file local, không ghi ở đây vì repo public.
 
 ### Đang chờ kiểm chứng / lỗi chưa kết luận
 
-- Chưa chạy giao diện thực tế sau các thay đổi gần nhất; người dùng chưa xác nhận lớp mới, nút thêm học viên, menu tùy chọn lớp/lên cấp hay thẻ nhận xét chung trên trình duyệt.
-- Chưa gọi Gemini end-to-end sau khi thêm `class_message`. Chưa đo thời gian phản hồi hoặc xác nhận nội dung class message trong thực tế. Người dùng từng gặp `APIConnectionTimeoutError`; quota, kết nối và model vẫn có thể gây timeout. Không kết luận đây là hết quota nếu chưa có status/code Google cụ thể.
+- Chưa chạy giao diện thực tế sau các thay đổi gần nhất; người dùng cần xác nhận lớp mới, nút thêm học viên, menu tùy chọn lớp/lên cấp, 25 checkbox, nút sao chép cá nhân và thẻ nhận xét chung trên trình duyệt.
+- Chưa gọi Gemini end-to-end sau khi thêm `class_message` và quy tắc dấu tiếng Việt. Chưa đo thời gian phản hồi hoặc xác nhận nội dung nhận xét chung/riêng trong thực tế. Người dùng từng gặp `APIConnectionTimeoutError`; quota, kết nối và model vẫn có thể gây timeout. Không kết luận đây là hết quota nếu chưa có status/code Google cụ thể.
 - Phần class message được tạo cùng request với dữ liệu cá nhân đã khử định danh cho nhận xét riêng. Prompt chỉ dẫn không dùng dữ liệu ấy, nhưng nếu yêu cầu cách ly dữ liệu thật sự thì cần thiết kế request Gemini riêng và xin chốt chi phí/độ trễ trước khi triển khai.
 - Lỗi khởi động do syntax trong `gemini.js` đã từng xuất hiện và đã được sửa ở phiên trước. Cú pháp hiện tại đã được kiểm tra tĩnh, nhưng chưa chạy server để xác nhận runtime.
 - Học viên/nhận xét thật đang nằm trong SQLite local trong khi ứng dụng chưa có đăng nhập/phân quyền. Chỉ sử dụng trên máy cục bộ, không chia sẻ cổng mạng. Backup có tồn tại nhưng luồng backup/restore trong UI chưa hoàn thiện.
@@ -38,9 +39,9 @@ Thông tin trong mục **Trạng thái hiện tại** là nguồn sự thật. C
 
 ### Việc nên làm tiếp
 
-1. Khởi động lại backend sau cập nhật, tải trang bằng `Ctrl+F5`; xác nhận danh sách lớp, roster và buổi đang học lấy đúng từ SQLite.
+1. Khởi động lại backend sau cập nhật, tải trang bằng `Ctrl+F5`; xác nhận danh sách lớp/roster/buổi, còn đúng 25 mục tick, và thử sao chép từng nhận xét cá nhân.
 2. Thử nhận xét lớp ở một lớp/buổi có nhận xét lịch sử; ghi lại Gemini trả nội dung mới, dùng đúng căn cứ, và thời gian phản hồi. Nếu lỗi, lưu status/code/tên lỗi, không chia sẻ API key.
-3. Tạo nhận xét chung; rà soát không có cá nhân/nội dung tiêu cực, sửa và lưu, tải lại buổi để xác nhận bản đã lưu còn nguyên, tạo version mới khi sửa tiếp, rồi thử nút sao chép. Chưa bật gửi Zalo tự động.
+3. Tạo nhận xét chung; xác nhận cả nhận xét chung và từng nhận xét cá nhân có dấu tiếng Việt. Rà soát nội dung, sửa/lưu, tải lại để xác nhận lưu/version, thử nút sao chép. Chưa bật gửi Zalo tự động.
 4. Sau kết quả người dùng, điều tra timeout/latency bằng status/code và cấu hình model hiện tại. Không đổi model/kiến trúc hoặc tăng chi phí khi chưa có dữ liệu đủ rõ.
 5. Tiếp tục audit tính đúng/đủ của giáo trình; rồi hoàn thiện và kiểm tra các luồng còn thiếu: đăng nhập/phân quyền, CRUD lớp/học viên, rubric/Demo, backup/restore, kiểm tra kết nối và trạng thái vắng/thiếu dữ liệu.
 

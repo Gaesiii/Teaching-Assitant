@@ -13,16 +13,11 @@ const validLevels = new Set(['B', 'A', 'I']);
 const nextLevel = { B: 'A', A: 'I', I: null };
 const classCodePrefixes = { python: 'PT', scratch: 'S', gamemaker: 'G', web: 'JS', 'lập trình web': 'JS', pre: 'Pre', arm: 'ARM', semi: 'SEMI' };
 const allowedFeedbackTraits = new Set([
-  'Ngoan, lễ phép', 'Tập trung', 'Lắng nghe hướng dẫn', 'Kiên trì khi gặp khó khăn',
-  'Tiếp thu tốt', 'Chủ động hỏi bài', 'Chủ động bắt đầu nhiệm vụ', 'Tự giải quyết vấn đề', 'Vận dụng kiến thức tốt',
-  'Hợp tác tốt', 'Chia sẻ và hỗ trợ bạn', 'Diễn đạt ý tưởng rõ ràng', 'Tự tin trình bày',
-  'Sáng tạo', 'Hoàn thành bài tập', 'Hoàn thành nhiệm vụ đúng thời gian', 'Cẩn thận kiểm tra sản phẩm', 'Thao tác máy tính thành thạo',
-  'Mất tập trung', 'Nói chuyện riêng', 'Làm việc riêng', 'Chưa lắng nghe hướng dẫn',
-  'Chưa chủ động bắt đầu nhiệm vụ', 'Cần nhắc để tiếp tục làm việc', 'Dễ bỏ cuộc khi gặp khó khăn', 'Phụ thuộc nhiều vào hướng dẫn',
-  'Ngại hỏi khi chưa hiểu', 'Cần củng cố kiến thức đã học', 'Cần luyện vận dụng kiến thức',
-  'Cần cải thiện hợp tác với bạn', 'Cần lắng nghe ý kiến của bạn', 'Ngại trình bày ý tưởng',
-  'Chưa làm bài tập', 'Chưa hoàn thành nhiệm vụ', 'Cần thêm thời gian hoàn thành', 'Cần kiểm tra sản phẩm cẩn thận hơn',
-  'Cần hỗ trợ thao tác máy tính', 'Cần hỗ trợ thêm',
+  'Ngoan, lễ phép', 'Chăm chỉ', 'Chủ động', 'Tập trung', 'Tự giác', 'Tiếp thu nhanh',
+  'Hoàn thành tốt', 'Năng động', 'Hòa đồng', 'Sáng tạo', 'Cẩn thận', 'Thực hành tốt',
+  'Mất tập trung', 'Nói chuyện riêng', 'Thiếu chủ động', 'Thiếu tự giác', 'Tiếp thu chậm',
+  'Làm bài chậm', 'Thiếu tư duy độc lập', 'Phụ thuộc AI', 'Giải quyết vấn đề yếu',
+  'Kiến thức chưa vững', 'Ít chủ động chia sẻ', 'Thiếu luyện tập', 'Thái độ chưa ổn định',
 ]);
 
 function readSelectedTraits(value) {

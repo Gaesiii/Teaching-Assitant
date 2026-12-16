@@ -15,6 +15,7 @@ Bạn đang tiếp nhận dự án Teacher Assistant. Trước khi sửa, đọc
 - Nhập 7 lớp từ `Class/*.txt`; giữ PTA24 đã có; tạo buổi, nhập các nhận xét lịch sử gần nhất, và giữ version cũ của PTA24 khi cập nhật.
 - Tạo migration 005 cho bảng nhận xét chung và lịch sử version; nối Gemini batch, API đọc/lưu và UI sửa/lưu/sao chép.
 - Tạo archive phục hồi đầy đủ trên máy gốc; vị trí/cách khôi phục trong `RECOVERY.md`. Archive chứa dữ liệu cá nhân nên không push.
+- Danh sách tick đã rút còn 25 mục (12 tích cực, 13 cần cải thiện); nhận xét cá nhân có nút sao chép. Prompt Gemini yêu cầu tiếng Việt có dấu; thiếu dấu thì thử sửa một lần, vẫn lỗi thì không lưu. Cần người dùng xác nhận qua runtime.
 - Mã và tài liệu bàn giao đã được rà soát để commit/push riêng; kiểm tra `git log -1`. Dataset thật và archive không có trên remote.
 
 ## Tiếp tục từ đây
